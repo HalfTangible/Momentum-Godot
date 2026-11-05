@@ -31,7 +31,7 @@ func _run_checks() -> void:
 				button.text + " should be visible inside the viewport."):
 			return
 
-	battle._show_category_abilities("Offensive")
+	battle._show_category_abilities(AbilityDefinition.Category.OFFENSIVE)
 	await process_frame
 	var ability_rows: Array[float] = []
 	if not _expect(ability_buttons.get_child_count() == 5,
