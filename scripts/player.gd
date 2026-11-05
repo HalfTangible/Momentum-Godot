@@ -1,0 +1,91 @@
+extends CharacterBody2D
+
+const WALK_SHEET: Texture2D = preload("res://assets/characters/walk_sheet.png")
+const FRAME_SIZE := 64
+const MOVE_SPEED := 78.0
+
+var facing := "down"
+var animated_sprite: AnimatedSprite2D
+
+
+func _ready() -> void:
+	add_to_group("player")
+	animated_sprite = AnimatedSprite2D.new()
+	animated_sprite.sprite_frames = _build_sprite_frames()
+	animated_sprite.position = Vector2(0, -8)
+	animated_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	add_child(animated_sprite)
+	animated_sprite.play("idle_down")
+
+	var collision := CollisionShape2D.new()
+	var capsule := CapsuleShape2D.new()
+	capsule.radius = 5.0
+	capsule.height = 16.0
+	collision.shape = capsule
+	collision.position = Vector2(0, -5)
+	add_child(collision)
+
+	var camera := Camera2D.new()
+	camera.position_smoothing_enabled = true
+	camera.position_smoothing_speed = 5.0
+	camera.limit_left = 0
+	camera.limit_top = 0
+	camera.limit_right = 960
+	camera.limit_bottom = 544
+	add_child(camera)
+	camera.make_current()
+
+
+func _physics_process(_delta: float) -> void:
+	var direction := Vector2.ZERO
+	direction.x = float(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) \
+		- float(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT))
+	direction.y = float(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)) \
+		- float(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP))
+	direction = direction.normalized()
+
+	velocity = direction * MOVE_SPEED
+	move_and_slide()
+
+	if direction == Vector2.ZERO:
+		animated_sprite.play("idle_" + facing)
+	else:
+		if absf(direction.x) > absf(direction.y):
+			facing = "right" if direction.x > 0.0 else "left"
+		else:
+			facing = "down" if direction.y > 0.0 else "up"
+		animated_sprite.play("walk_" + facing)
+
+
+func _build_sprite_frames() -> SpriteFrames:
+	var frames := SpriteFrames.new()
+	var row_for_direction := {
+		"down": 0,
+		"left": 1,
+		"right": 2,
+		"up": 3,
+	}
+
+	for direction in row_for_direction:
+		var row: int = row_for_direction[direction]
+		var idle_name: String = "idle_" + str(direction)
+		var walk_name: String = "walk_" + str(direction)
+		frames.add_animation(idle_name)
+		frames.set_animation_speed(idle_name, 1.0)
+		frames.set_animation_loop(idle_name, true)
+		frames.add_frame(idle_name, _atlas_frame(0, row))
+
+		frames.add_animation(walk_name)
+		frames.set_animation_speed(walk_name, 10.0)
+		frames.set_animation_loop(walk_name, true)
+		for column in range(8):
+			frames.add_frame(walk_name, _atlas_frame(column, row))
+
+	return frames
+
+
+func _atlas_frame(column: int, row: int) -> AtlasTexture:
+	var frame := AtlasTexture.new()
+	frame.atlas = WALK_SHEET
+	frame.region = Rect2(column * FRAME_SIZE, row * FRAME_SIZE, FRAME_SIZE, FRAME_SIZE)
+	return frame
