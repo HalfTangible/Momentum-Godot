@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="CharacterSheet" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/character_sheet.gd" id="1"]
+[ext_resource type="Resource" path="res://data/abilities/basic_attack.tres" id="2"]
+[ext_resource type="Resource" path="res://data/abilities/combo.tres" id="3"]
+[ext_resource type="Resource" path="res://data/abilities/grit.tres" id="4"]
+[ext_resource type="Script" path="res://scripts/ability_definition.gd" id="5"]
+
+[resource]
+script = ExtResource("1")
+character_name = "Goblin"
+max_health = 100
+starting_momentum = 10
+motive = 10
+means = 8
+skill = 3
+abilities = Array[ExtResource("5")]([ExtResource("2"), ExtResource("3"), ExtResource("4")])

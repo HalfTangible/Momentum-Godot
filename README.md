@@ -25,8 +25,16 @@ Godot executable. The project starts in the Summer Forest prototype.
 - Momentum-based turn order and round refreshes. An attack overwhelms when
   `user Momentum + user Skill >= target Momentum + 2 * target Skill`;
   overwhelming damage is doubled.
+- Multi-hit attacks check Overwhelm for each hit and spend their configured
+  Momentum cost per hit. A Ward cancels just one hit and is consumed even when
+  that hit belongs to a multi-hit attack.
+- Delayed spells pay their cost when cast, then resolve at the caster's next
+  turn using the Momentum value recorded at casting. Resolving a spell uses up
+  that turn.
 - A small menu-driven ability set based on the source test assets: Basic Attack,
   Combo, Firebolt, Heavy Attack, Shield, Grit, and Ward.
+- Reusable Godot `CharacterSheet` and `AbilityDefinition` resources in `data/`
+  drive the Hero and the Goblin, Wolf, and Slime starter profiles.
 
 The port preserves the prototype's game intent, not the Unity implementation's
 full feature set. Ability effects have been adapted to a compact playable
@@ -46,6 +54,9 @@ ability framework are not reproduced.
 - The original test combat has behaviors and turn details that are unfinished
   or inconsistent. The port implements the central Momentum/Overwhelm loop and
   representative test abilities, not bit-for-bit Unity combat parity.
+- Starter monster values and loadouts are Godot-side prototype data, not
+  migrated, balanced Unity character sheets; the source's Assassin sheet is
+  empty and its Goblin data is only partially configured.
 
 ## Art credits
 
@@ -73,4 +84,10 @@ Run the focused combat checks with:
 
 ```text
 godot --headless --path . --script res://tests/gameplay_checks.gd
+```
+
+Verify battle controls fit the 480×270 logical viewport with:
+
+```text
+godot --headless --path . --script res://tests/ui_layout_checks.gd
 ```

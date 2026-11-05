@@ -11,49 +11,74 @@ func _run_checks() -> void:
 	battle.player = _combatant("Hero", 10)
 	battle.enemy = _combatant("Goblin", 10)
 
-	var attack := {
-		"name": "Basic Attack",
-		"cost": 3,
-		"damage": 9,
-		"momentum_bonus": 0,
-	}
-	battle._execute_ability(battle.player, battle.enemy, attack)
+	var basic_attack: AbilityDefinition = load("res://data/abilities/basic_attack.tres")
+	battle._execute_ability(battle.player, battle.enemy, basic_attack)
 	if not _expect(battle.enemy["health"] == 91, "Equal stats should not overwhelm."):
 		return
-	if not _expect(battle.player["momentum"] == 7, "An ability should pay its Momentum cost."):
+	if not _expect(battle.player["momentum"] == 7, "An immediate ability pays its cost once."):
 		return
 
-	battle.player["momentum"] = 10
-	battle.enemy["momentum"] = 7
-	battle._execute_ability(battle.player, battle.enemy, attack)
-	if not _expect(battle.enemy["health"] == 73, "Overwhelming damage should be doubled."):
+	var combo: AbilityDefinition = load("res://data/abilities/combo.tres")
+	battle.player["momentum"] = 26
+	battle.enemy["momentum"] = 20
+	battle.enemy["health"] = 100
+	battle._execute_ability(battle.player, battle.enemy, combo)
+	if not _expect(battle.enemy["health"] == 85, "Each combo hit should check its own Overwhelm."):
+		return
+	if not _expect(battle.player["momentum"] == 20, "Combo should pay Momentum for all three hits."):
+		return
+
+	battle.player["momentum"] = 26
+	battle.enemy["momentum"] = 20
+	battle.enemy["health"] = 100
+	battle.enemy["wards"] = 1
+	battle._execute_ability(battle.player, battle.enemy, combo)
+	if not _expect(battle.enemy["health"] == 91, "A ward blocks one combo hit, not the whole ability."):
+		return
+	if not _expect(battle.enemy["wards"] == 0, "The ward should break on the first hit."):
+		return
+	if not _expect(battle.player["momentum"] == 20, "A warded hit still costs Momentum."):
 		return
 
 	var defender: Dictionary = _combatant("Defender", 4)
-	defender["wards"] = 1
 	defender["shield"] = 4
 	defender["grit"] = 2
 	battle._apply_damage(defender, 10)
-	if not _expect(defender["health"] == 100, "A ward should cancel one incoming hit."):
+	if not _expect(defender["health"] == 96, "Shield absorbs damage before Grit reduces the rest."):
 		return
-	if not _expect(defender["wards"] == 0, "A ward should be consumed by a hit."):
-		return
-	battle._apply_damage(defender, 10)
-	if not _expect(defender["health"] == 96, "Shield and Grit should reduce incoming damage."):
+	if not _expect(defender["shield"] == 0, "Shield should absorb damage like temporary Health."):
 		return
 
-	battle.player["momentum"] = 0
-	battle.enemy["momentum"] = 5
-	battle._finish_action()
-	if not _expect(battle.player["momentum"] == 10, "A new round should restore Momentum."):
+	var firebolt: AbilityDefinition = load("res://data/abilities/firebolt.tres")
+	battle.player["momentum"] = 20
+	battle.enemy["momentum"] = 10
+	battle.enemy["health"] = 100
+	battle._cast_spell(battle.player, true, firebolt)
+	if not _expect(battle.player["momentum"] == 17, "Spell cost is paid when it is cast."):
 		return
-	if not _expect(battle.enemy["momentum"] == 15, "A new round should refresh both combatants."):
+	if not _expect(battle.player["pending_spells"].size() == 1, "A cast spell should be queued."):
+		return
+	battle.player["momentum"] = 5
+	battle._resolve_pending_spell(battle.player)
+	if not _expect(battle.enemy["health"] == 80, "A delayed spell uses cast-time Momentum for Overwhelm."):
+		return
+	if not _expect(battle.player["momentum"] == 5, "Resolving a spell should not charge its cost again."):
+		return
+	if not _expect(battle.player["pending_spells"].is_empty(), "A resolved spell should leave the queue."):
 		return
 
+	var hero_sheet: CharacterSheet = load("res://data/characters/hero.tres")
+	var goblin_sheet: CharacterSheet = load("res://data/characters/goblin.tres")
+	if not _expect(hero_sheet.create_runtime_combatant()["abilities"].size() == 7,
+			"CharacterSheet resources should define reusable character loadouts."):
+		return
+	if not _expect(goblin_sheet.character_name == "Goblin", "Enemy profiles should load from data."):
+		return
 	if not _expect(load("res://scenes/world.tscn") != null, "The overworld scene should load."):
 		return
 	if not _expect(load("res://scenes/battle.tscn") != null, "The battle scene should load."):
 		return
+
 	battle.free()
 	print("Gameplay checks passed.")
 	quit()
@@ -74,8 +99,11 @@ func _combatant(character_name: String, current_momentum: int) -> Dictionary:
 		"max_health": 100,
 		"momentum": current_momentum,
 		"motive": 10,
+		"means": 10,
 		"skill": 3,
 		"shield": 0,
 		"wards": 0,
 		"grit": 0,
+		"abilities": [],
+		"pending_spells": [],
 	}

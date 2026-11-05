@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="CharacterSheet" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/character_sheet.gd" id="1"]
+[ext_resource type="Resource" path="res://data/abilities/basic_attack.tres" id="2"]
+[ext_resource type="Resource" path="res://data/abilities/combo.tres" id="3"]
+[ext_resource type="Script" path="res://scripts/ability_definition.gd" id="4"]
+
+[resource]
+script = ExtResource("1")
+character_name = "Wolf"
+max_health = 80
+starting_momentum = 12
+motive = 12
+means = 6
+skill = 2
+abilities = Array[ExtResource("4")]([ExtResource("2"), ExtResource("3")])

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="AbilityDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ability_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+ability_name = "Combo"
+description = "Three quick strikes. Each hit checks Overwhelm and spends Momentum."
+category = 0
+momentum_cost = 2
+damage = 3
+hits = 3
+momentum_cost_per_hit = true
