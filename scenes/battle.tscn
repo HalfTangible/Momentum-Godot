@@ -1,6 +1,6 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=2 format=3 uid="uid://cow7y6w027w65"]
 
-[ext_resource type="Script" path="res://scripts/battle.gd" id="1_battle"]
+[ext_resource type="Script" uid="uid://dwsumqw0ehxr3" path="res://scripts/battle.gd" id="1_battle"]
 
 [node name="Battle" type="Control"]
 layout_mode = 3
