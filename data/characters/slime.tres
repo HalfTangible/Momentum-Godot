@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="CharacterSheet" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/character_sheet.gd" id="1"]
+[ext_resource type="Resource" path="res://data/abilities/basic_attack.tres" id="2"]
+[ext_resource type="Resource" path="res://data/abilities/shield.tres" id="3"]
+[ext_resource type="Script" path="res://scripts/ability_definition.gd" id="4"]
+
+[resource]
+script = ExtResource("1")
+character_name = "Slime"
+max_health = 120
+starting_momentum = 8
+motive = 8
+means = 10
+skill = 1
+abilities = Array[ExtResource("4")]([ExtResource("2"), ExtResource("3")])

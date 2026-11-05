@@ -1,6 +1,12 @@
 extends Control
 
 const IDLE_SHEET: Texture2D = preload("res://assets/characters/idle_sheet.png")
+const HERO_SHEET: CharacterSheet = preload("res://data/characters/hero.tres")
+const ENEMY_SHEETS: Dictionary = {
+	"goblin": preload("res://data/characters/goblin.tres"),
+	"wolf": preload("res://data/characters/wolf.tres"),
+	"slime": preload("res://data/characters/slime.tres"),
+}
 
 var player: Dictionary
 var enemy: Dictionary
@@ -21,84 +27,14 @@ var battle_over := false
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	player = _make_combatant("Hero")
-	enemy = _make_combatant(GameState.current_enemy_name)
+	var enemy_key := str(GameState.current_enemy_name).to_lower()
+	var enemy_sheet: CharacterSheet = ENEMY_SHEETS.get(enemy_key, ENEMY_SHEETS["goblin"])
+	player = HERO_SHEET.create_runtime_combatant()
+	enemy = enemy_sheet.create_runtime_combatant()
 	_build_ui()
 	_add_log(enemy["name"] + " appeared from the trees!")
 	_update_combatant_cards()
 	_advance_until_player_turn()
-
-
-func _make_combatant(character_name: String) -> Dictionary:
-	return {
-		"name": character_name,
-		"health": 100,
-		"max_health": 100,
-		"momentum": 10,
-		"motive": 10,
-		"means": 10,
-		"skill": 3,
-		"shield": 0,
-		"wards": 0,
-		"grit": 0,
-		"abilities": _make_abilities(),
-	}
-
-
-func _make_abilities() -> Array[Dictionary]:
-	return [
-		{
-			"name": "Basic Attack",
-			"category": "Offensive",
-			"cost": 3,
-			"damage": 9,
-			"description": "A light 7 + 2 damage strike.",
-		},
-		{
-			"name": "Combo",
-			"category": "Offensive",
-			"cost": 2,
-			"damage": 3,
-			"hits": 3,
-			"description": "Three quick hits for 3 damage each.",
-		},
-		{
-			"name": "Firebolt",
-			"category": "Offensive",
-			"cost": 3,
-			"damage": 10,
-			"description": "A simple magical attack.",
-		},
-		{
-			"name": "Heavy Attack",
-			"category": "Offensive",
-			"cost": 7,
-			"damage": 17,
-			"momentum_bonus": 3,
-			"description": "Build momentum, then strike hard.",
-		},
-		{
-			"name": "Shield",
-			"category": "Defensive",
-			"cost": 3,
-			"shield": 10,
-			"description": "Gain 10 temporary shield.",
-		},
-		{
-			"name": "Grit",
-			"category": "Defensive",
-			"cost": 3,
-			"grit": 2,
-			"description": "Reduce incoming damage by 2 this round.",
-		},
-		{
-			"name": "Ward",
-			"category": "Utility",
-			"cost": 3,
-			"wards": 1,
-			"description": "Cancel the next incoming hit.",
-		},
-	]
 
 
 func _build_ui() -> void:
@@ -238,13 +174,18 @@ func _show_categories() -> void:
 		command_row.add_child(waiting)
 		return
 
-	for category in ["Offensive", "Defensive", "Utility"]:
-		var button := _make_button(category, Vector2(112, 38))
-		button.pressed.connect(_show_category_abilities.bind(category))
+	var categories: Array[Dictionary] = [
+		{"name": "Offensive", "value": AbilityDefinition.Category.OFFENSIVE},
+		{"name": "Defensive", "value": AbilityDefinition.Category.DEFENSIVE},
+		{"name": "Utility", "value": AbilityDefinition.Category.UTILITY},
+	]
+	for category in categories:
+		var button := _make_button(category["name"], Vector2(112, 38))
+		button.pressed.connect(_show_category_abilities.bind(category["value"]))
 		command_row.add_child(button)
 
 
-func _show_category_abilities(category: String) -> void:
+func _show_category_abilities(category: AbilityDefinition.Category) -> void:
 	if not player_turn or battle_over:
 		return
 	_clear_command_row()
@@ -253,10 +194,10 @@ func _show_category_abilities(category: String) -> void:
 	command_row.add_child(back_button)
 
 	for ability in player["abilities"]:
-		if ability["category"] != category:
+		if ability.category != category:
 			continue
 		var button := _make_button(
-			ability["name"] + "\n" + str(ability["cost"]) + " Momentum",
+			ability.ability_name + "\n" + str(ability.momentum_cost) + " Momentum",
 			Vector2(118, 48)
 		)
 		button.pressed.connect(_select_ability.bind(ability))
@@ -277,11 +218,16 @@ func _make_button(text: String, minimum_size: Vector2) -> Button:
 	return button
 
 
-func _select_ability(ability: Dictionary) -> void:
+func _select_ability(ability: AbilityDefinition) -> void:
 	if not player_turn or battle_over:
 		return
 	player_turn = false
-	_execute_ability(player, enemy if ability["category"] != "Defensive" and ability["category"] != "Utility" else player, ability)
+	var target_is_enemy := ability.category == AbilityDefinition.Category.OFFENSIVE
+	var target: Dictionary = enemy if target_is_enemy else player
+	if ability.delivery == AbilityDefinition.Delivery.DELAYED:
+		_cast_spell(player, target_is_enemy, ability)
+	else:
+		_execute_ability(player, target, ability)
 	_finish_action()
 	if not _check_battle_end():
 		_advance_until_player_turn()
@@ -293,6 +239,11 @@ func _advance_until_player_turn() -> void:
 			return
 		player_turn = int(player["momentum"]) >= int(enemy["momentum"])
 		if player_turn:
+			if _resolve_pending_spell(player):
+				_finish_action()
+				if _check_battle_end():
+					return
+				continue
 			turn_label.text = "Your turn"
 			_show_categories()
 			_update_combatant_cards()
@@ -302,61 +253,109 @@ func _advance_until_player_turn() -> void:
 		_show_categories()
 		_update_combatant_cards()
 		await get_tree().create_timer(0.65).timeout
-		var ability := _choose_enemy_ability()
-		var target := player if ability["category"] != "Defensive" and ability["category"] != "Utility" else enemy
+		if _resolve_pending_spell(enemy):
+			_finish_action()
+			if _check_battle_end():
+				return
+			continue
+		var ability: AbilityDefinition = _choose_enemy_ability()
+		var target: Dictionary = player if ability.category == AbilityDefinition.Category.OFFENSIVE else enemy
+		if ability.delivery == AbilityDefinition.Delivery.DELAYED:
+			_cast_spell(enemy, false, ability)
+			_finish_action()
+			continue
 		_execute_ability(enemy, target, ability)
 		_finish_action()
 
 
-func _choose_enemy_ability() -> Dictionary:
-	var options: Array[Dictionary] = []
+func _choose_enemy_ability() -> AbilityDefinition:
+	var options: Array[AbilityDefinition] = []
 	for ability in enemy["abilities"]:
-		if ability["category"] == "Offensive":
+		if ability.category == AbilityDefinition.Category.OFFENSIVE:
 			options.append(ability)
 	if int(enemy["health"]) < 45:
 		for ability in enemy["abilities"]:
-			if ability["category"] == "Defensive":
+			if ability.category == AbilityDefinition.Category.DEFENSIVE:
 				options.append(ability)
 	return options.pick_random()
 
 
-func _execute_ability(user: Dictionary, target: Dictionary, ability: Dictionary) -> void:
-	var momentum_bonus := int(ability.get("momentum_bonus", 0))
-	if momentum_bonus > 0:
-		user["momentum"] = int(user["momentum"]) + momentum_bonus
-		_add_log(user["name"] + " builds " + str(momentum_bonus) + " Momentum.")
-
-	var damage := int(ability.get("damage", 0))
-	if damage > 0:
-		var overwhelming := _is_overwhelming(user, target)
-		var hit_count := int(ability.get("hits", 1))
-		if overwhelming:
-			_add_log("Overwhelming! " + user["name"] + "'s attack breaks through.")
-		for _hit in range(hit_count):
-			var hit_damage := damage * (2 if overwhelming else 1)
-			_apply_damage(target, hit_damage)
-		_add_log(
-			user["name"] + " uses " + ability["name"] + " for "
-			+ str(damage * hit_count * (2 if overwhelming else 1)) + " damage."
-		)
-
-	var shield := int(ability.get("shield", 0))
-	if shield > 0:
-		user["shield"] = int(user["shield"]) + shield
-		_add_log(user["name"] + " gains " + str(shield) + " shield.")
-	if int(ability.get("grit", 0)) > 0:
-		user["grit"] = int(ability["grit"])
-		_add_log(user["name"] + " braces against the next round of attacks.")
-	if int(ability.get("wards", 0)) > 0:
-		user["wards"] = int(user["wards"]) + int(ability["wards"])
-		_add_log(user["name"] + " prepares a ward.")
-
-	user["momentum"] = int(user["momentum"]) - int(ability["cost"])
+func _cast_spell(user: Dictionary, target_is_enemy: bool, ability: AbilityDefinition) -> void:
+	var cast_momentum: int = user["momentum"]
+	user["momentum"] = int(user["momentum"]) - ability.momentum_cost
+	user["pending_spells"].append({
+		"ability": ability,
+		"target_is_enemy": target_is_enemy,
+		"momentum_at_cast": cast_momentum,
+	})
+	_add_log(user["name"] + " begins casting " + ability.ability_name
+		+ " at " + str(cast_momentum) + " Momentum.")
 	_update_combatant_cards()
 
 
-func _is_overwhelming(user: Dictionary, target: Dictionary) -> bool:
-	return int(user["momentum"]) + int(user["skill"]) \
+func _resolve_pending_spell(user: Dictionary) -> bool:
+	if user["pending_spells"].is_empty():
+		return false
+	var pending: Dictionary = user["pending_spells"].pop_front()
+	var target: Dictionary
+	if pending["target_is_enemy"]:
+		target = enemy
+	else:
+		target = player
+	_add_log(user["name"] + " unleashes " + pending["ability"].ability_name + "!")
+	_execute_ability(
+		user,
+		target,
+		pending["ability"],
+		pending["momentum_at_cast"],
+		false
+	)
+	return true
+
+
+func _execute_ability(
+	user: Dictionary,
+	target: Dictionary,
+	ability: AbilityDefinition,
+	momentum_snapshot: int = -1,
+	pay_momentum: bool = true
+) -> void:
+	if ability.momentum_bonus > 0:
+		user["momentum"] = int(user["momentum"]) + ability.momentum_bonus
+		_add_log(user["name"] + " builds " + str(ability.momentum_bonus) + " Momentum.")
+
+	if ability.damage > 0:
+		for hit in range(ability.hits):
+			if int(target["health"]) <= 0:
+				break
+			var attack_momentum := int(user["momentum"]) if momentum_snapshot < 0 else momentum_snapshot
+			var overwhelming := _is_overwhelming(user, target, attack_momentum)
+			if overwhelming:
+				_add_log("Overwhelming! " + user["name"] + "'s hit breaks through.")
+			var damage := ability.damage * (2 if overwhelming else 1)
+			_apply_damage(target, damage)
+			_add_log(user["name"] + " hits with " + ability.ability_name + " for "
+				+ str(damage) + " damage.")
+			if pay_momentum and ability.momentum_cost_per_hit:
+				user["momentum"] = int(user["momentum"]) - ability.momentum_cost
+
+	if ability.shield_amount > 0:
+		user["shield"] = int(user["shield"]) + ability.shield_amount
+		_add_log(user["name"] + " gains " + str(ability.shield_amount) + " shield.")
+	if ability.grit_amount > 0:
+		user["grit"] = ability.grit_amount
+		_add_log(user["name"] + " braces against the next round of attacks.")
+	if ability.ward_amount > 0:
+		user["wards"] = int(user["wards"]) + ability.ward_amount
+		_add_log(user["name"] + " prepares " + str(ability.ward_amount) + " ward.")
+
+	if pay_momentum and not ability.momentum_cost_per_hit:
+		user["momentum"] = int(user["momentum"]) - ability.momentum_cost
+	_update_combatant_cards()
+
+
+func _is_overwhelming(user: Dictionary, target: Dictionary, momentum_value: int) -> bool:
+	return momentum_value + int(user["skill"]) \
 		>= int(target["momentum"]) + int(target["skill"]) * 2
 
 
