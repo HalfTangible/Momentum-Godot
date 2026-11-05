@@ -1,0 +1,76 @@
+# Momentum (Godot port)
+
+This repository is a Godot adaptation of the Unity project at
+[HalfTangible/Momentum](https://github.com/HalfTangible/Momentum). The Unity
+repository was inspected read-only and has not been changed.
+
+## Running
+
+Open `project.godot` with Godot 4.5 or later, or run the project with the
+Godot executable. The project starts in the Summer Forest prototype.
+
+- Move with **WASD** or the **arrow keys**.
+- Walk into a marked forest encounter to start a battle.
+- Choose an ability category and then an ability. The enemy takes turns
+  according to the current Momentum totals.
+- Use **Return to forest** after a battle.
+
+## Ported gameplay
+
+- A traversable forest map using the source project's 16-pixel grass tiles,
+  forest atlas, and top-down character sprites.
+- Three one-time encounters, each selecting a Goblin, Wolf, or Slime.
+- The source test combatants' baseline stats: 100 Health, 10 Momentum,
+  10 Motive, and 3 Skill.
+- Momentum-based turn order and round refreshes. An attack overwhelms when
+  `user Momentum + user Skill >= target Momentum + 2 * target Skill`;
+  overwhelming damage is doubled.
+- A small menu-driven ability set based on the source test assets: Basic Attack,
+  Combo, Firebolt, Heavy Attack, Shield, Grit, and Ward.
+
+The port preserves the prototype's game intent, not the Unity implementation's
+full feature set. Ability effects have been adapted to a compact playable
+subset; the source's in-progress Counter behavior and its editor-authored
+ability framework are not reproduced.
+
+## Migration gaps
+
+- The Unity dialogue graph/editor and its dialogue assets are not wired into the
+  playable scene; the checked-in dialogue assets do not provide a finished
+  story flow.
+- Unity-only inspectors, custom ability/dialogue editors, ScriptableObject
+  authoring tools, and editor tests have no direct Godot counterpart here.
+- The source has a single forest map and a test battle scene, not a finished
+  campaign, party system, progression loop, save system, or complete enemy
+  roster. The Godot project does not claim those features.
+- The original test combat has behaviors and turn details that are unfinished
+  or inconsistent. The port implements the central Momentum/Overwhelm loop and
+  representative test abilities, not bit-for-bit Unity combat parity.
+
+## Art credits
+
+The forest tiles and atlas are from the source repository and are credited
+there to Majek (Fiverr). The character sprite sheets are from the source
+repository's ZeggyGames top-down character pack (itch.io). The Unity README
+does not include the original asset license terms; verify those terms before
+redistributing this port or its art outside the original project.
+
+## Validation
+
+With Godot installed, import/parse the project headlessly with:
+
+```text
+godot --headless --editor --path . --quit
+```
+
+Then smoke-test the main scene with:
+
+```text
+godot --headless --path . --quit-after 3
+```
+
+Run the focused combat checks with:
+
+```text
+godot --headless --path . --script res://tests/gameplay_checks.gd
+```
