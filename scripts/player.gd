@@ -1,8 +1,10 @@
 extends CharacterBody2D
 
 const WALK_SHEET: Texture2D = preload("res://assets/characters/walk_sheet.png")
+const IDLE_SHEET: Texture2D = preload("res://assets/characters/idle_sheet.png")
 const FRAME_SIZE := 64
 const MOVE_SPEED := 78.0
+const IDLE_FRAME_COUNT := 12
 
 var facing := "down"
 var animated_sprite: AnimatedSprite2D
@@ -50,20 +52,38 @@ func _physics_process(_delta: float) -> void:
 	if direction == Vector2.ZERO:
 		animated_sprite.play("idle_" + facing)
 	else:
-		if absf(direction.x) > absf(direction.y):
-			facing = "right" if direction.x > 0.0 else "left"
-		else:
-			facing = "down" if direction.y > 0.0 else "up"
+		facing = _direction_name(direction)
+		animated_sprite.flip_h = false
 		animated_sprite.play("walk_" + facing)
+
+
+func _direction_name(direction: Vector2) -> String:
+	if direction.x < 0.0:
+		if direction.y < 0.0:
+			return "up_left"
+		if direction.y > 0.0:
+			return "down_left"
+		return "left"
+	if direction.x > 0.0:
+		if direction.y < 0.0:
+			return "up_right"
+		if direction.y > 0.0:
+			return "down_right"
+		return "right"
+	return "up" if direction.y < 0.0 else "down"
 
 
 func _build_sprite_frames() -> SpriteFrames:
 	var frames := SpriteFrames.new()
 	var row_for_direction := {
-		"down": 0,
+		"up_left": 0,
 		"left": 1,
-		"right": 2,
-		"up": 3,
+		"down_left": 2,
+		"down": 3,
+		"down_right": 4,
+		"right": 5,
+		"up_right": 6,
+		"up": 7,
 	}
 
 	for direction in row_for_direction:
@@ -71,21 +91,22 @@ func _build_sprite_frames() -> SpriteFrames:
 		var idle_name: String = "idle_" + str(direction)
 		var walk_name: String = "walk_" + str(direction)
 		frames.add_animation(idle_name)
-		frames.set_animation_speed(idle_name, 1.0)
+		frames.set_animation_speed(idle_name, 6.0)
 		frames.set_animation_loop(idle_name, true)
-		frames.add_frame(idle_name, _atlas_frame(0, row))
+		for column in range(IDLE_FRAME_COUNT):
+			frames.add_frame(idle_name, _atlas_frame(IDLE_SHEET, column, row))
 
 		frames.add_animation(walk_name)
 		frames.set_animation_speed(walk_name, 10.0)
 		frames.set_animation_loop(walk_name, true)
 		for column in range(8):
-			frames.add_frame(walk_name, _atlas_frame(column, row))
+			frames.add_frame(walk_name, _atlas_frame(WALK_SHEET, column, row))
 
 	return frames
 
 
-func _atlas_frame(column: int, row: int) -> AtlasTexture:
+func _atlas_frame(sheet: Texture2D, column: int, row: int) -> AtlasTexture:
 	var frame := AtlasTexture.new()
-	frame.atlas = WALK_SHEET
+	frame.atlas = sheet
 	frame.region = Rect2(column * FRAME_SIZE, row * FRAME_SIZE, FRAME_SIZE, FRAME_SIZE)
 	return frame
