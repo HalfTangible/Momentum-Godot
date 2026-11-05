@@ -18,7 +18,7 @@ var player_status_label: Label
 var enemy_status_label: Label
 var turn_label: Label
 var log_label: RichTextLabel
-var command_row: HBoxContainer
+var command_row: HFlowContainer
 var log_lines: Array[String] = []
 var player_turn := false
 var battle_over := false
@@ -45,22 +45,26 @@ func _build_ui() -> void:
 	add_child(background)
 
 	var margin := MarginContainer.new()
+	margin.name = "BattleMargin"
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	margin.add_theme_constant_override("margin_left", 12)
 	margin.add_theme_constant_override("margin_right", 12)
-	margin.add_theme_constant_override("margin_top", 8)
-	margin.add_theme_constant_override("margin_bottom", 8)
+	margin.add_theme_constant_override("margin_top", 5)
+	margin.add_theme_constant_override("margin_bottom", 5)
 	add_child(margin)
 
 	var layout := VBoxContainer.new()
-	layout.add_theme_constant_override("separation", 6)
+	layout.name = "BattleLayout"
+	layout.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	layout.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	layout.add_theme_constant_override("separation", 3)
 	margin.add_child(layout)
 
 	var header := HBoxContainer.new()
 	layout.add_child(header)
 	var title := Label.new()
 	title.text = "MOMENTUM  /  ENCOUNTER"
-	title.add_theme_font_size_override("font_size", 18)
+	title.add_theme_font_size_override("font_size", 15)
 	title.add_theme_color_override("font_color", Color(0.92, 0.85, 0.64))
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
@@ -68,41 +72,50 @@ func _build_ui() -> void:
 	turn_label = Label.new()
 	turn_label.text = "Preparing..."
 	turn_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	turn_label.add_theme_font_size_override("font_size", 13)
+	turn_label.add_theme_font_size_override("font_size", 11)
 	turn_label.add_theme_color_override("font_color", Color(0.8, 0.91, 0.73))
 	header.add_child(turn_label)
 
 	var combatants := HBoxContainer.new()
-	combatants.add_theme_constant_override("separation", 8)
+	combatants.name = "Combatants"
+	combatants.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	combatants.add_theme_constant_override("separation", 5)
 	layout.add_child(combatants)
 	combatants.add_child(_make_combatant_card(player, true))
 	combatants.add_child(_make_combatant_card(enemy, false))
 
 	var log_panel := PanelContainer.new()
-	log_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	log_panel.name = "BattleLog"
+	log_panel.custom_minimum_size = Vector2(0, 34)
 	log_panel.add_theme_stylebox_override("panel", _panel_style(Color(0.09, 0.14, 0.12)))
 	layout.add_child(log_panel)
 	log_label = RichTextLabel.new()
 	log_label.bbcode_enabled = false
-	log_label.fit_content = true
+	log_label.fit_content = false
 	log_label.scroll_following = true
-	log_label.custom_minimum_size = Vector2(0, 43)
-	log_label.add_theme_font_size_override("normal_font_size", 12)
+	log_label.custom_minimum_size = Vector2(0, 26)
+	log_label.add_theme_font_size_override("normal_font_size", 10)
 	log_label.add_theme_color_override("default_color", Color(0.86, 0.9, 0.84))
 	log_panel.add_child(log_label)
 
 	var command_panel := PanelContainer.new()
+	command_panel.name = "AbilityMenu"
+	command_panel.custom_minimum_size = Vector2(0, 108)
 	command_panel.add_theme_stylebox_override("panel", _panel_style(Color(0.09, 0.14, 0.12)))
 	layout.add_child(command_panel)
-	command_row = HBoxContainer.new()
-	command_row.add_theme_constant_override("separation", 6)
+	command_row = HFlowContainer.new()
+	command_row.name = "AbilityButtons"
+	command_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	command_row.add_theme_constant_override("h_separation", 4)
+	command_row.add_theme_constant_override("v_separation", 3)
 	command_panel.add_child(command_row)
 	_show_categories()
 
 
 func _make_combatant_card(combatant: Dictionary, is_player: bool) -> PanelContainer:
 	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(0, 91)
+	card.name = "PlayerCard" if is_player else "EnemyCard"
+	card.custom_minimum_size = Vector2(0, 68)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	card.add_theme_stylebox_override(
 		"panel",
@@ -117,7 +130,7 @@ func _make_combatant_card(combatant: Dictionary, is_player: bool) -> PanelContai
 	frame.atlas = IDLE_SHEET
 	frame.region = Rect2(0, 0, 64, 64)
 	portrait.texture = frame
-	portrait.custom_minimum_size = Vector2(54, 64)
+	portrait.custom_minimum_size = Vector2(34, 48)
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -131,21 +144,21 @@ func _make_combatant_card(combatant: Dictionary, is_player: bool) -> PanelContai
 	row.add_child(stats)
 	var name_label := Label.new()
 	name_label.text = combatant["name"]
-	name_label.add_theme_font_size_override("font_size", 15)
+	name_label.add_theme_font_size_override("font_size", 13)
 	stats.add_child(name_label)
 
 	var health_label := Label.new()
 	health_label.text = "HP: 100 / 100"
-	health_label.add_theme_font_size_override("font_size", 11)
+	health_label.add_theme_font_size_override("font_size", 10)
 	stats.add_child(health_label)
 	var health_bar := ProgressBar.new()
 	health_bar.max_value = combatant["max_health"]
 	health_bar.value = combatant["health"]
 	health_bar.show_percentage = false
-	health_bar.custom_minimum_size = Vector2(0, 12)
+	health_bar.custom_minimum_size = Vector2(0, 8)
 	stats.add_child(health_bar)
 	var status_label := Label.new()
-	status_label.add_theme_font_size_override("font_size", 10)
+	status_label.add_theme_font_size_override("font_size", 9)
 	status_label.add_theme_color_override("font_color", Color(0.76, 0.84, 0.73))
 	stats.add_child(status_label)
 
@@ -213,7 +226,6 @@ func _make_button(text: String, minimum_size: Vector2) -> Button:
 	var button := Button.new()
 	button.text = text
 	button.custom_minimum_size = minimum_size
-	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.add_theme_font_size_override("font_size", 12)
 	return button
 

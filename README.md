@@ -85,3 +85,9 @@ Run the focused combat checks with:
 ```text
 godot --headless --path . --script res://tests/gameplay_checks.gd
 ```
+
+Verify battle controls fit the 480×270 logical viewport with:
+
+```text
+godot --headless --path . --script res://tests/ui_layout_checks.gd
+```
