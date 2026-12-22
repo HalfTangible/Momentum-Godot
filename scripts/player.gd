@@ -33,10 +33,13 @@ func _ready() -> void:
 	var camera := Camera2D.new()
 	camera.position_smoothing_enabled = true
 	camera.position_smoothing_speed = 5.0
+	var world_size := WORLD_PIXEL_SIZE
+	if get_parent() != null and get_parent().has_method("world_pixel_size"):
+		world_size = get_parent().world_pixel_size()
 	camera.limit_left = 0
 	camera.limit_top = 0
-	camera.limit_right = int(WORLD_PIXEL_SIZE.x)
-	camera.limit_bottom = int(WORLD_PIXEL_SIZE.y)
+	camera.limit_right = int(world_size.x)
+	camera.limit_bottom = int(world_size.y)
 	add_child(camera)
 	camera.make_current()
 

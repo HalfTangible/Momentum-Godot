@@ -17,22 +17,24 @@ All tilesets use a **48×48** RPG Maker MV/MZ grid.
 | `Fantasy_Outside_B/C/D.png` | 768×768 | 16×16 | Regular object tiles |
 | `Fantasy_Roofs.png`, `Fantasy_Roofs_2.png` | 768×768 | 16×16 | Roof pieces |
 
-A1–A4 are autotile blocks, not ready-made 48×48 map tiles. Slicing those sheets on a plain 48×48 grid cuts through the quarter-tile pieces. The overworld therefore uses expanded atlases in `generated/`:
+A1–A4 are autotile blocks, not ready-made 48×48 map tiles. Slicing those sheets on a plain 48×48 grid cuts through the quarter-tile pieces. The shared TileSet therefore uses expanded atlases in `generated/`:
 
-- `grass_autotiles.png`, `dirt_autotiles.png`, `stone_autotiles.png` from A2 kinds 0–2
+- `grass_autotiles.png`, `dirt_autotiles.png`, `stone_autotiles.png`, `cobble_autotiles.png` from A2
 - `water_autotiles.png` from A1 water kind 0, animation frame 0
+- `wall_stone_top_autotiles.png` and `wall_stone_side_autotiles.png` from A4 grey stone walls
 
-Each expanded atlas is 8×6 tiles. Shape `0` is the filled interior, shapes `1–46` are the edge/corner variants, and shape `47` is the isolated tile. `scripts/winlu_autotile.gd` picks the shape from neighboring cells.
+Each floor/wall-top atlas is 8×6 tiles. Shape `0` is the filled interior, shapes `1–46` are the edge/corner variants, and shape `47` is the isolated tile. Shape `46` is an unused RPG Maker extra; Godot Terrains use the other 47 shapes. Wall-face atlases are 4×4 tiles for the 16 side-matching shapes.
 
-A5, B, C, and D can be sliced directly as 48×48 TileSet atlas sources.
+## Editing maps
 
-## Editing the map
+Paint maps in the editor with `assets/tiles/winlu/winlu_exterior.tres`.
 
-The current overworld is painted in `scripts/world.gd`:
+1. Duplicate `scenes/maps/map_template.tscn`.
+2. Select a TileMapLayer and open the TileMap panel.
+3. Paint **Terrains** for grass, dirt, stone, cobble, water, and walls.
+4. Stamp props from the **Tiles** tab using the A5/B/C/D/Roofs atlases.
 
-1. Ground is filled with the grass interior tile.
-2. Dirt paths, the stone grove, and water are stored as cell dictionaries and autotiled.
-3. Trees, rocks, bushes, and the cliff are sprites extracted from `Fantasy_Outside_D.png`.
+The full painting workflow is in `docs/map-painting.md`.
 
 To rebuild the expanded atlases after replacing a source sheet:
 
@@ -40,6 +42,10 @@ To rebuild the expanded atlases after replacing a source sheet:
 python3 tools/expand_winlu_autotiles.py
 ```
 
-Green and red palette editions live under `editions/`. The commissioned `assets/tiles/summer_forest_atlas.png` is unchanged and unused by this map.
+Then rebuild the shared TileSet with:
 
-A5/B/C/D sources are also registered on the runtime TileSet, so extra props can be stamped from those sheets by atlas coordinate.
+```text
+godot --headless --path . --script res://tools/build_winlu_resources.gd
+```
+
+Green and red palette editions live under `editions/`. The commissioned `assets/tiles/summer_forest_atlas.png` is unchanged and unused by this map.

@@ -1,0 +1,363 @@
+extends SceneTree
+
+## Builds the shared Winlu TileSet, map template, and baked overworld scene.
+
+const AUTOTILE := preload("res://scripts/winlu_autotile.gd")
+const TILES := preload("res://scripts/winlu_tiles.gd")
+
+const TILESET_PATH := TILES.TILESET_PATH
+const TEMPLATE_PATH := "res://scenes/maps/map_template.tscn"
+const WORLD_PATH := "res://scenes/world.tscn"
+
+const FULL_TILE := [
+	Vector2(-24, -24),
+	Vector2(24, -24),
+	Vector2(24, 24),
+	Vector2(-24, 24),
+]
+
+
+func _initialize() -> void:
+	call_deferred("_build")
+
+
+func _build() -> void:
+	var tile_set := _build_tileset()
+	var tileset_error := ResourceSaver.save(tile_set, TILESET_PATH)
+	if tileset_error != OK:
+		push_error("Failed to save TileSet: %s" % tileset_error)
+		quit(1)
+		return
+
+	tile_set = load(TILESET_PATH)
+	_save_template(tile_set)
+	_save_world(tile_set)
+	print("Wrote ", TILESET_PATH)
+	print("Wrote ", TEMPLATE_PATH)
+	print("Wrote ", WORLD_PATH)
+	quit()
+
+
+func _build_tileset() -> TileSet:
+	var tile_set := TileSet.new()
+	tile_set.tile_size = Vector2i(TILES.TILE_SIZE, TILES.TILE_SIZE)
+	tile_set.add_physics_layer()
+	tile_set.set_physics_layer_collision_layer(0, 1)
+	tile_set.set_physics_layer_collision_mask(0, 1)
+
+	tile_set.add_terrain_set()
+	tile_set.set_terrain_set_mode(TILES.TERRAIN_SET_FLOOR, TileSet.TERRAIN_MODE_MATCH_CORNERS_AND_SIDES)
+	_add_terrain(tile_set, TILES.TERRAIN_SET_FLOOR, "Grass", Color(0.27, 0.57, 0.42))
+	_add_terrain(tile_set, TILES.TERRAIN_SET_FLOOR, "Dirt Path", Color(0.55, 0.42, 0.28))
+	_add_terrain(tile_set, TILES.TERRAIN_SET_FLOOR, "Stone", Color(0.45, 0.48, 0.52))
+	_add_terrain(tile_set, TILES.TERRAIN_SET_FLOOR, "Cobble", Color(0.50, 0.46, 0.38))
+	_add_terrain(tile_set, TILES.TERRAIN_SET_FLOOR, "Water", Color(0.22, 0.48, 0.72))
+	_add_terrain(tile_set, TILES.TERRAIN_SET_FLOOR, "Wall Top", Color(0.38, 0.40, 0.44))
+
+	tile_set.add_terrain_set()
+	tile_set.set_terrain_set_mode(TILES.TERRAIN_SET_WALL, TileSet.TERRAIN_MODE_MATCH_SIDES)
+	_add_terrain(tile_set, TILES.TERRAIN_SET_WALL, "Wall Face", Color(0.33, 0.36, 0.34))
+
+	_add_floor_source(tile_set, TILES.SOURCE_GRASS, "res://assets/tiles/winlu/generated/grass_autotiles.png", TILES.TERRAIN_GRASS, false)
+	_add_floor_source(tile_set, TILES.SOURCE_DIRT, "res://assets/tiles/winlu/generated/dirt_autotiles.png", TILES.TERRAIN_DIRT, false)
+	_add_floor_source(tile_set, TILES.SOURCE_STONE, "res://assets/tiles/winlu/generated/stone_autotiles.png", TILES.TERRAIN_STONE, false)
+	_add_floor_source(tile_set, TILES.SOURCE_WATER, "res://assets/tiles/winlu/generated/water_autotiles.png", TILES.TERRAIN_WATER, true)
+	_add_floor_source(tile_set, TILES.SOURCE_COBBLE, "res://assets/tiles/winlu/generated/cobble_autotiles.png", TILES.TERRAIN_COBBLE, false)
+	_add_floor_source(tile_set, TILES.SOURCE_WALL_TOP, "res://assets/tiles/winlu/generated/wall_stone_top_autotiles.png", TILES.TERRAIN_WALL_TOP, true)
+	_add_wall_source(tile_set, TILES.SOURCE_WALL_SIDE, "res://assets/tiles/winlu/generated/wall_stone_side_autotiles.png")
+
+	_add_prop_source(tile_set, TILES.SOURCE_A5, "res://assets/tiles/winlu/tilesets/Fantasy_Outside_A5.png", 8, 16, "a5")
+	_add_prop_source(tile_set, TILES.SOURCE_B, "res://assets/tiles/winlu/tilesets/Fantasy_Outside_B.png", 16, 16, "props")
+	_add_prop_source(tile_set, TILES.SOURCE_C, "res://assets/tiles/winlu/tilesets/Fantasy_Outside_C.png", 16, 16, "props")
+	_add_prop_source(tile_set, TILES.SOURCE_D, "res://assets/tiles/winlu/tilesets/Fantasy_Outside_D.png", 16, 16, "props")
+	_add_prop_source(tile_set, TILES.SOURCE_ROOFS, "res://assets/tiles/winlu/tilesets/Fantasy_Roofs.png", 16, 16, "overhead")
+	_add_prop_source(tile_set, TILES.SOURCE_ROOFS_2, "res://assets/tiles/winlu/tilesets/Fantasy_Roofs_2.png", 16, 16, "overhead")
+	_add_prop_source(tile_set, TILES.SOURCE_CLIFF_DECOR, "res://assets/tiles/winlu/characters/!$Cliff_decoration.png", 9, 12, "props")
+	return tile_set
+
+
+func _add_terrain(tile_set: TileSet, terrain_set: int, terrain_name: String, color: Color) -> void:
+	tile_set.add_terrain(terrain_set)
+	var terrain_id := tile_set.get_terrains_count(terrain_set) - 1
+	tile_set.set_terrain_name(terrain_set, terrain_id, terrain_name)
+	tile_set.set_terrain_color(terrain_set, terrain_id, color)
+
+
+func _add_floor_source(
+		tile_set: TileSet,
+		source_id: int,
+		path: String,
+		terrain_id: int,
+		solid: bool
+	) -> void:
+	var atlas := _make_atlas(path)
+	tile_set.add_source(atlas, source_id)
+	for shape in range(48):
+		var coords: Vector2i = AUTOTILE.atlas_coords_for_shape(shape)
+		atlas.create_tile(coords)
+		var tile_data := atlas.get_tile_data(coords, 0)
+		var peering: Dictionary = AUTOTILE.floor_peering_from_shape(shape)
+		if not peering.is_empty():
+			tile_data.terrain_set = TILES.TERRAIN_SET_FLOOR
+			tile_data.terrain = terrain_id
+			_apply_floor_peering(tile_data, terrain_id, peering)
+		if solid:
+			_add_full_collision(tile_data)
+
+
+func _add_wall_source(tile_set: TileSet, source_id: int, path: String) -> void:
+	var atlas := _make_atlas(path)
+	tile_set.add_source(atlas, source_id)
+	for north in [false, true]:
+		for east in [false, true]:
+			for south in [false, true]:
+				for west in [false, true]:
+					var shape: int = AUTOTILE.wall_shape_from_neighbors(north, east, south, west)
+					var coords: Vector2i = AUTOTILE.atlas_coords_for_wall_shape(shape)
+					if not atlas.has_tile(coords):
+						atlas.create_tile(coords)
+					var tile_data := atlas.get_tile_data(coords, 0)
+					tile_data.terrain_set = TILES.TERRAIN_SET_WALL
+					tile_data.terrain = TILES.TERRAIN_WALL_SIDE
+					tile_data.set_terrain_peering_bit(
+						TileSet.CELL_NEIGHBOR_TOP_SIDE,
+						TILES.TERRAIN_WALL_SIDE if north else -1
+					)
+					tile_data.set_terrain_peering_bit(
+						TileSet.CELL_NEIGHBOR_RIGHT_SIDE,
+						TILES.TERRAIN_WALL_SIDE if east else -1
+					)
+					tile_data.set_terrain_peering_bit(
+						TileSet.CELL_NEIGHBOR_BOTTOM_SIDE,
+						TILES.TERRAIN_WALL_SIDE if south else -1
+					)
+					tile_data.set_terrain_peering_bit(
+						TileSet.CELL_NEIGHBOR_LEFT_SIDE,
+						TILES.TERRAIN_WALL_SIDE if west else -1
+					)
+					_add_full_collision(tile_data)
+
+
+func _add_prop_source(
+		tile_set: TileSet,
+		source_id: int,
+		path: String,
+		columns: int,
+		rows: int,
+		kind: String
+	) -> void:
+	var atlas := _make_atlas(path)
+	tile_set.add_source(atlas, source_id)
+	var image := _texture_image(atlas.texture)
+	for y in range(rows):
+		for x in range(columns):
+			var coords := Vector2i(x, y)
+			var stats := _tile_stats(image, coords)
+			if stats["opaque"] < 24:
+				continue
+			atlas.create_tile(coords)
+			if _prop_should_collide(kind, coords, stats):
+				_add_full_collision(atlas.get_tile_data(coords, 0))
+
+
+func _make_atlas(path: String) -> TileSetAtlasSource:
+	var atlas := TileSetAtlasSource.new()
+	atlas.texture = load(path)
+	atlas.texture_region_size = Vector2i(TILES.TILE_SIZE, TILES.TILE_SIZE)
+	if atlas.texture == null:
+		push_error("Missing texture: " + path)
+	return atlas
+
+
+func _texture_image(texture: Texture2D) -> Image:
+	if texture == null:
+		return Image.create(TILES.TILE_SIZE, TILES.TILE_SIZE, false, Image.FORMAT_RGBA8)
+	var image := texture.get_image()
+	if image == null:
+		return Image.create(texture.get_width(), texture.get_height(), false, Image.FORMAT_RGBA8)
+	if image.is_compressed():
+		image.decompress()
+	image.convert(Image.FORMAT_RGBA8)
+	return image
+
+
+func _tile_stats(image: Image, coords: Vector2i) -> Dictionary:
+	var opaque := 0
+	var bottom := 0
+	var origin := coords * TILES.TILE_SIZE
+	for y in range(TILES.TILE_SIZE):
+		for x in range(TILES.TILE_SIZE):
+			var pixel := image.get_pixel(origin.x + x, origin.y + y)
+			if pixel.a > 0.08:
+				opaque += 1
+				if y >= 32:
+					bottom += 1
+	return {"opaque": opaque, "bottom": bottom}
+
+
+func _prop_should_collide(kind: String, coords: Vector2i, stats: Dictionary) -> bool:
+	match kind:
+		"overhead":
+			return false
+		"a5":
+			return coords.y >= 13
+		"props":
+			return int(stats["bottom"]) >= 180 and int(stats["opaque"]) >= 300
+		_:
+			return false
+
+
+func _apply_floor_peering(tile_data: TileData, terrain_id: int, peering: Dictionary) -> void:
+	_set_peering(tile_data, TileSet.CELL_NEIGHBOR_TOP_SIDE, terrain_id, peering["north"])
+	_set_peering(tile_data, TileSet.CELL_NEIGHBOR_RIGHT_SIDE, terrain_id, peering["east"])
+	_set_peering(tile_data, TileSet.CELL_NEIGHBOR_BOTTOM_SIDE, terrain_id, peering["south"])
+	_set_peering(tile_data, TileSet.CELL_NEIGHBOR_LEFT_SIDE, terrain_id, peering["west"])
+	_set_peering(tile_data, TileSet.CELL_NEIGHBOR_TOP_RIGHT_CORNER, terrain_id, peering["north_east"])
+	_set_peering(tile_data, TileSet.CELL_NEIGHBOR_BOTTOM_RIGHT_CORNER, terrain_id, peering["south_east"])
+	_set_peering(tile_data, TileSet.CELL_NEIGHBOR_BOTTOM_LEFT_CORNER, terrain_id, peering["south_west"])
+	_set_peering(tile_data, TileSet.CELL_NEIGHBOR_TOP_LEFT_CORNER, terrain_id, peering["north_west"])
+
+
+func _set_peering(tile_data: TileData, neighbor: int, terrain_id: int, enabled: bool) -> void:
+	tile_data.set_terrain_peering_bit(neighbor, terrain_id if enabled else -1)
+
+
+func _add_full_collision(tile_data: TileData) -> void:
+	if tile_data.get_collision_polygons_count(0) == 0:
+		tile_data.add_collision_polygon(0)
+	tile_data.set_collision_polygon_points(0, 0, PackedVector2Array(FULL_TILE))
+
+
+func _save_template(tile_set: TileSet) -> void:
+	var root := _make_map_root("Map", load("res://scripts/map_runtime.gd"), tile_set, true)
+	_fill_grass(root.get_node("Ground"))
+	_pack_scene(root, TEMPLATE_PATH)
+
+
+func _save_world(tile_set: TileSet) -> void:
+	var root := _make_map_root("World", load("res://scripts/world.gd"), tile_set, true)
+	_fill_grass(root.get_node("Ground"))
+	_paint_world_paths(root.get_node("Paths"))
+	_paint_world_water(root.get_node("Water"))
+	_paint_world_accents(root.get_node("Detail"))
+	_pack_scene(root, WORLD_PATH)
+
+
+func _make_map_root(root_name: String, script: Script, tile_set: TileSet, y_sort: bool) -> Node2D:
+	var root := Node2D.new()
+	root.name = root_name
+	root.set_script(script)
+	root.y_sort_enabled = y_sort
+	_add_layer(root, "Ground", tile_set, 0, false)
+	_add_layer(root, "Paths", tile_set, 1, false)
+	_add_layer(root, "Water", tile_set, 2, false)
+	_add_layer(root, "Cliffs", tile_set, 3, false)
+	_add_layer(root, "Detail", tile_set, 3, false)
+	_add_layer(root, "Props", tile_set, 4, true)
+	_add_layer(root, "Overhead", tile_set, 8, false)
+	return root
+
+
+func _add_layer(root: Node2D, layer_name: String, tile_set: TileSet, z: int, y_sort: bool) -> void:
+	var layer := TileMapLayer.new()
+	layer.name = layer_name
+	layer.tile_set = tile_set
+	layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	layer.collision_enabled = true
+	layer.z_index = z
+	layer.y_sort_enabled = y_sort
+	root.add_child(layer)
+	layer.owner = root
+
+
+func _fill_grass(layer: TileMapLayer) -> void:
+	var fill: Vector2i = AUTOTILE.atlas_coords_for_shape(0)
+	for y in range(TILES.TEMPLATE_MAP_SIZE.y):
+		for x in range(TILES.TEMPLATE_MAP_SIZE.x):
+			layer.set_cell(Vector2i(x, y), TILES.SOURCE_GRASS, fill)
+
+
+func _paint_world_paths(layer: TileMapLayer) -> void:
+	var dirt := _dirt_cells()
+	var stone := _stone_cells()
+	layer.set_cells_terrain_connect(dirt, TILES.TERRAIN_SET_FLOOR, TILES.TERRAIN_DIRT)
+	layer.set_cells_terrain_connect(stone, TILES.TERRAIN_SET_FLOOR, TILES.TERRAIN_STONE)
+
+
+func _paint_world_water(layer: TileMapLayer) -> void:
+	layer.set_cells_terrain_connect(_water_cells(), TILES.TERRAIN_SET_FLOOR, TILES.TERRAIN_WATER)
+
+
+func _paint_world_accents(layer: TileMapLayer) -> void:
+	var accents := [
+		Vector2i(4, 4), Vector2i(11, 3), Vector2i(18, 5), Vector2i(7, 15),
+		Vector2i(22, 18), Vector2i(33, 19), Vector2i(15, 20), Vector2i(27, 11),
+	]
+	var dirt := _cell_set(_dirt_cells())
+	var stone := _cell_set(_stone_cells())
+	var water := _cell_set(_water_cells())
+	for cell in accents:
+		if dirt.has(cell) or stone.has(cell) or water.has(cell):
+			continue
+		layer.set_cell(cell, TILES.SOURCE_A5, Vector2i(4, 9))
+
+
+func _dirt_cells() -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	_append_rect(cells, 5, 10, 3, 2)
+	_append_rect(cells, 8, 10, 10, 2)
+	_append_rect(cells, 16, 6, 2, 6)
+	_append_rect(cells, 16, 4, 8, 2)
+	_append_rect(cells, 22, 6, 2, 8)
+	_append_rect(cells, 10, 12, 2, 6)
+	_append_rect(cells, 10, 16, 10, 2)
+	_append_rect(cells, 18, 16, 2, 4)
+	_append_rect(cells, 24, 12, 8, 2)
+	_append_rect(cells, 30, 8, 2, 6)
+	return cells
+
+
+func _stone_cells() -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	_append_rect(cells, 26, 17, 5, 4)
+	return cells
+
+
+func _water_cells() -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	_append_rect(cells, 32, 4, 5, 3)
+	_append_rect(cells, 31, 6, 7, 5)
+	_append_rect(cells, 33, 11, 4, 3)
+	_append_rect(cells, 34, 18, 4, 3)
+	return cells
+
+
+func _append_rect(cells: Array[Vector2i], x: int, y: int, width: int, height: int) -> void:
+	for yy in range(y, y + height):
+		for xx in range(x, x + width):
+			var cell := Vector2i(xx, yy)
+			if not cells.has(cell):
+				cells.append(cell)
+
+
+func _cell_set(cells: Array[Vector2i]) -> Dictionary:
+	var lookup := {}
+	for cell in cells:
+		lookup[cell] = true
+	return lookup
+
+
+func _pack_scene(root: Node, path: String) -> void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path.get_base_dir()))
+	var packed := PackedScene.new()
+	var pack_error := packed.pack(root)
+	if pack_error != OK:
+		push_error("Failed to pack %s: %s" % [path, pack_error])
+		quit(1)
+		return
+	var save_error := ResourceSaver.save(packed, path)
+	if save_error != OK:
+		push_error("Failed to save %s: %s" % [path, save_error])
+		quit(1)
+		return
+	root.free()

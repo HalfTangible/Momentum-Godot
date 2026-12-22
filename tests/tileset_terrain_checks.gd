@@ -1,0 +1,287 @@
+extends SceneTree
+
+const AUTOTILE := preload("res://scripts/winlu_autotile.gd")
+const TILES := preload("res://scripts/winlu_tiles.gd")
+
+const FLOOR_SOURCES := [
+	TILES.SOURCE_GRASS,
+	TILES.SOURCE_DIRT,
+	TILES.SOURCE_STONE,
+	TILES.SOURCE_WATER,
+	TILES.SOURCE_COBBLE,
+	TILES.SOURCE_WALL_TOP,
+]
+
+
+func _initialize() -> void:
+	call_deferred("_run_checks")
+
+
+func _run_checks() -> void:
+	var tile_set: TileSet = load(TILES.TILESET_PATH)
+	if not _expect(tile_set != null, "The shared Winlu TileSet should load."):
+		return
+	if not _expect(tile_set.tile_size == Vector2i(48, 48), "Winlu tiles should stay 48x48."):
+		return
+	if not _expect(tile_set.get_terrain_sets_count() >= 2, "Floor and wall terrain sets should exist."):
+		return
+	if not _expect(
+			tile_set.get_terrain_set_mode(TILES.TERRAIN_SET_FLOOR) == TileSet.TERRAIN_MODE_MATCH_CORNERS_AND_SIDES,
+			"Floor terrains should match corners and sides."
+		):
+		return
+	if not _expect(
+			tile_set.get_terrain_set_mode(TILES.TERRAIN_SET_WALL) == TileSet.TERRAIN_MODE_MATCH_SIDES,
+			"Wall-face terrains should match sides."
+		):
+		return
+	if not _expect(tile_set.get_terrains_count(TILES.TERRAIN_SET_FLOOR) == 6,
+			"Grass, dirt, stone, cobble, water, and wall-top terrains should be configured."):
+		return
+	if not _expect(tile_set.get_terrain_name(TILES.TERRAIN_SET_FLOOR, TILES.TERRAIN_WATER) == "Water",
+			"Water should be a named floor terrain."):
+		return
+	if not _expect(tile_set.get_physics_layers_count() >= 1, "The TileSet should expose a physics layer."):
+		return
+
+	for source_id in FLOOR_SOURCES:
+		if not _check_floor_source(tile_set, source_id):
+			return
+	if not _check_wall_source(tile_set):
+		return
+	if not _check_collisions(tile_set):
+		return
+	if not _check_prop_sources(tile_set):
+		return
+	if not _check_terrain_paint(tile_set):
+		return
+	if not _expect(load("res://scenes/maps/map_template.tscn") != null, "The map template should load."):
+		return
+	if not _expect(load("res://scenes/world.tscn") != null, "The overworld scene should load."):
+		return
+	if not await _check_world_scene():
+		return
+
+	print("TileSet terrain checks passed.")
+	quit()
+
+
+func _check_floor_source(tile_set: TileSet, source_id: int) -> bool:
+	if not _expect(tile_set.has_source(source_id), "Floor source %d should exist." % source_id):
+		return false
+	var atlas := tile_set.get_source(source_id) as TileSetAtlasSource
+	if not _expect(atlas != null, "Floor source %d should be an atlas." % source_id):
+		return false
+	if not _expect(atlas.texture != null, "Floor source %d should have a texture." % source_id):
+		return false
+	if not _expect(atlas.texture.get_width() == 384 and atlas.texture.get_height() == 288,
+			"Expanded floor atlases should be 8x6 tiles."):
+		return false
+
+	var seen_masks := {}
+	var terrain_id := -1
+	for source_terrain in TILES.FLOOR_TERRAIN_SOURCES.keys():
+		if TILES.FLOOR_TERRAIN_SOURCES[source_terrain] == source_id:
+			terrain_id = source_terrain
+			break
+
+	for shape in range(48):
+		var coords: Vector2i = AUTOTILE.atlas_coords_for_shape(shape)
+		if not _expect(atlas.has_tile(coords), "Floor source %d is missing shape %d." % [source_id, shape]):
+			return false
+		var tile_data := atlas.get_tile_data(coords, 0)
+		var expected: Dictionary = AUTOTILE.floor_peering_from_shape(shape)
+		if expected.is_empty():
+			continue
+		if not _expect(tile_data.terrain_set == TILES.TERRAIN_SET_FLOOR,
+				"Floor shape %d should use the floor terrain set." % shape):
+			return false
+		if not _expect(tile_data.terrain == terrain_id,
+				"Floor source %d shape %d has the wrong terrain." % [source_id, shape]):
+			return false
+		if not _expect(_floor_peering_matches(tile_data, terrain_id, expected),
+				"Floor source %d shape %d has incorrect peering bits." % [source_id, shape]):
+			return false
+		seen_masks[_mask_key(expected)] = true
+
+	if not _expect(seen_masks.size() == 47,
+			"Floor source %d should cover all 47 corner/side terrain patterns." % source_id):
+		return false
+	return true
+
+
+func _check_wall_source(tile_set: TileSet) -> bool:
+	if not _expect(tile_set.has_source(TILES.SOURCE_WALL_SIDE), "Wall-face atlas should exist."):
+		return false
+	var atlas := tile_set.get_source(TILES.SOURCE_WALL_SIDE) as TileSetAtlasSource
+	if not _expect(atlas.texture.get_width() == 192 and atlas.texture.get_height() == 192,
+			"Wall-face atlas should be 4x4 tiles."):
+		return false
+	var seen := {}
+	for north in [false, true]:
+		for east in [false, true]:
+			for south in [false, true]:
+				for west in [false, true]:
+					var shape: int = AUTOTILE.wall_shape_from_neighbors(north, east, south, west)
+					var coords: Vector2i = AUTOTILE.atlas_coords_for_wall_shape(shape)
+					if not _expect(atlas.has_tile(coords), "Wall shape %d is missing." % shape):
+						return false
+					var tile_data := atlas.get_tile_data(coords, 0)
+					if not _expect(tile_data.terrain_set == TILES.TERRAIN_SET_WALL,
+							"Wall tiles should use the side-matching terrain set."):
+						return false
+					if not _expect(tile_data.get_terrain_peering_bit(TileSet.CELL_NEIGHBOR_TOP_SIDE) == (
+							TILES.TERRAIN_WALL_SIDE if north else -1),
+							"Wall shape %d has the wrong north peering bit." % shape):
+						return false
+					if not _expect(tile_data.get_collision_polygons_count(0) > 0,
+							"Wall tiles should be solid."):
+						return false
+					seen[shape] = true
+	return _expect(seen.size() == 16, "All 16 wall-face shapes should be present.")
+
+
+func _check_collisions(tile_set: TileSet) -> bool:
+	var water := tile_set.get_source(TILES.SOURCE_WATER) as TileSetAtlasSource
+	var grass := tile_set.get_source(TILES.SOURCE_GRASS) as TileSetAtlasSource
+	var wall_top := tile_set.get_source(TILES.SOURCE_WALL_TOP) as TileSetAtlasSource
+	var props := tile_set.get_source(TILES.SOURCE_D) as TileSetAtlasSource
+	if not _expect(water.get_tile_data(Vector2i.ZERO, 0).get_collision_polygons_count(0) > 0,
+			"Water tiles should be collidable."):
+		return false
+	if not _expect(grass.get_tile_data(Vector2i.ZERO, 0).get_collision_polygons_count(0) == 0,
+			"Grass tiles should stay walkable."):
+		return false
+	if not _expect(wall_top.get_tile_data(Vector2i.ZERO, 0).get_collision_polygons_count(0) > 0,
+			"Wall-top tiles should be collidable."):
+		return false
+	# Oak trunk tile on the D sheet.
+	if not _expect(props.has_tile(Vector2i(1, 3)), "The D atlas should include tree tiles."):
+		return false
+	if not _expect(props.get_tile_data(Vector2i(1, 3), 0).get_collision_polygons_count(0) > 0,
+			"Tree trunk tiles should be collidable."):
+		return false
+	return true
+
+
+func _check_prop_sources(tile_set: TileSet) -> bool:
+	for source_id in [
+		TILES.SOURCE_A5, TILES.SOURCE_B, TILES.SOURCE_C, TILES.SOURCE_D,
+		TILES.SOURCE_ROOFS, TILES.SOURCE_ROOFS_2,
+	]:
+		if not _expect(tile_set.has_source(source_id), "Prop source %d should exist." % source_id):
+			return false
+		var atlas := tile_set.get_source(source_id) as TileSetAtlasSource
+		if not _expect(atlas.get_tiles_count() > 0, "Prop source %d should contain stampable tiles." % source_id):
+			return false
+	return true
+
+
+func _check_terrain_paint(tile_set: TileSet) -> bool:
+	var layer := TileMapLayer.new()
+	layer.tile_set = tile_set
+	root.add_child(layer)
+	var cells: Array[Vector2i] = [Vector2i(1, 1), Vector2i(2, 1), Vector2i(1, 2), Vector2i(2, 2)]
+	layer.set_cells_terrain_connect(cells, TILES.TERRAIN_SET_FLOOR, TILES.TERRAIN_DIRT)
+	var painted := true
+	for cell in cells:
+		if layer.get_cell_source_id(cell) != TILES.SOURCE_DIRT:
+			painted = false
+			break
+	layer.queue_free()
+	return _expect(painted, "Painting the dirt terrain should place dirt atlas tiles.")
+
+
+func _check_world_scene() -> bool:
+	var world: Node = load("res://scenes/world.tscn").instantiate()
+	root.add_child(world)
+	await process_frame
+	var ground := world.get_node_or_null("Ground") as TileMapLayer
+	var paths := world.get_node_or_null("Paths") as TileMapLayer
+	var water := world.get_node_or_null("Water") as TileMapLayer
+	if not _expect(ground != null and paths != null and water != null,
+			"The overworld should keep its painted TileMap layers."):
+		return false
+	if not _expect(ground.get_used_cells().size() == 40 * 24,
+			"The overworld ground should stay a 40x24 painted map."):
+		return false
+	if not _expect(paths.get_used_cells().size() > 0, "The overworld should keep painted paths."):
+		return false
+	if not _expect(water.get_used_cells().size() > 0, "The overworld should keep painted water."):
+		return false
+	var water_cell: Vector2i = water.get_used_cells()[0]
+	var water_data := water.get_cell_tile_data(water_cell)
+	if not _expect(water_data != null and water_data.get_collision_polygons_count(0) > 0,
+			"Painted water should keep TileSet collision."):
+		return false
+	if not _expect(world.get_node_or_null("Player") != null, "The overworld should still spawn the player."):
+		return false
+	if not await _check_water_blocks_player(world, water):
+		return false
+	world.queue_free()
+	await process_frame
+
+	var template: Node = load("res://scenes/maps/map_template.tscn").instantiate()
+	root.add_child(template)
+	await process_frame
+	if not _expect(template.get_node_or_null("Ground") != null, "The map template should include a Ground layer."):
+		return false
+	if not _expect(template.get_node_or_null("Props") != null, "The map template should include a Props layer."):
+		return false
+	if not _expect(template.get_node_or_null("Overhead") != null, "The map template should include an Overhead layer."):
+		return false
+	if not _expect(template.get_node_or_null("Player") != null, "The map template should spawn a player at runtime."):
+		return false
+	template.queue_free()
+	await process_frame
+	return true
+
+
+func _check_water_blocks_player(world: Node, water: TileMapLayer) -> bool:
+	var player: CharacterBody2D = world.get_node("Player")
+	player.set_physics_process(false)
+	var water_cell := Vector2i(-1, -1)
+	for cell in water.get_used_cells():
+		var left: Vector2i = cell + Vector2i(-1, 0)
+		if water.get_cell_source_id(left) == -1:
+			water_cell = cell
+			break
+	if not _expect(water_cell != Vector2i(-1, -1), "The creek should have a western shoreline tile."):
+		return false
+	var water_pos := water.to_global(water.map_to_local(water_cell))
+	player.global_position = water_pos + Vector2(-48, 0)
+	await physics_frame
+	for _i in range(20):
+		player.velocity = Vector2(210, 0)
+		player.move_and_slide()
+		await physics_frame
+	return _expect(
+		player.global_position.x < water_pos.x - 8.0,
+		"Painted creek water should stop the player."
+	)
+
+
+func _floor_peering_matches(tile_data: TileData, terrain_id: int, peering: Dictionary) -> bool:
+	return tile_data.get_terrain_peering_bit(TileSet.CELL_NEIGHBOR_TOP_SIDE) == (terrain_id if peering["north"] else -1) \
+		and tile_data.get_terrain_peering_bit(TileSet.CELL_NEIGHBOR_RIGHT_SIDE) == (terrain_id if peering["east"] else -1) \
+		and tile_data.get_terrain_peering_bit(TileSet.CELL_NEIGHBOR_BOTTOM_SIDE) == (terrain_id if peering["south"] else -1) \
+		and tile_data.get_terrain_peering_bit(TileSet.CELL_NEIGHBOR_LEFT_SIDE) == (terrain_id if peering["west"] else -1) \
+		and tile_data.get_terrain_peering_bit(TileSet.CELL_NEIGHBOR_TOP_RIGHT_CORNER) == (terrain_id if peering["north_east"] else -1) \
+		and tile_data.get_terrain_peering_bit(TileSet.CELL_NEIGHBOR_BOTTOM_RIGHT_CORNER) == (terrain_id if peering["south_east"] else -1) \
+		and tile_data.get_terrain_peering_bit(TileSet.CELL_NEIGHBOR_BOTTOM_LEFT_CORNER) == (terrain_id if peering["south_west"] else -1) \
+		and tile_data.get_terrain_peering_bit(TileSet.CELL_NEIGHBOR_TOP_LEFT_CORNER) == (terrain_id if peering["north_west"] else -1)
+
+
+func _mask_key(peering: Dictionary) -> String:
+	return "%s%s%s%s%s%s%s%s" % [
+		peering["north"], peering["east"], peering["south"], peering["west"],
+		peering["north_east"], peering["south_east"], peering["south_west"], peering["north_west"],
+	]
+
+
+func _expect(condition: bool, message: String) -> bool:
+	if not condition:
+		push_error(message)
+		quit(1)
+		return false
+	return true

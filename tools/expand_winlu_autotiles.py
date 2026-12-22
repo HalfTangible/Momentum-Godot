@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Expand Winlu RPG Maker autotile blocks into Godot-ready 48x48 atlases.
 
-A1/A2 sheets store each material as a 2x3 block of quarter-tiles. Godot TileMaps
-need finished 48x48 tiles, so this script assembles the 48 RPG Maker floor shapes
-(0-47) for the materials the overworld uses.
+A1/A2/A4 sheets store each material as quarter-tile blocks. Godot TileMaps need
+finished 48x48 tiles, so this script assembles the 48 RPG Maker floor/wall-top
+shapes (0-47) and the 16 wall-side shapes (0-15) used by TileSet Terrains.
 """
 
 from __future__ import annotations
@@ -72,10 +72,36 @@ FLOOR_AUTOTILE_TABLE = [
     [[0, 0], [1, 0], [0, 1], [1, 1]],
 ]
 
+# RPG Maker MV/MZ WALL_AUTOTILE_TABLE. Each entry is TL, TR, BL, BR quarter coords
+# relative to the 4x4 quarter-tile wall-side block.
+WALL_AUTOTILE_TABLE = [
+    [[2, 2], [1, 2], [2, 1], [1, 1]],
+    [[0, 2], [1, 2], [0, 1], [1, 1]],
+    [[2, 0], [1, 0], [2, 1], [1, 1]],
+    [[0, 0], [1, 0], [0, 1], [1, 1]],
+    [[2, 2], [3, 2], [2, 1], [3, 1]],
+    [[0, 2], [3, 2], [0, 1], [3, 1]],
+    [[2, 0], [3, 0], [2, 1], [3, 1]],
+    [[0, 0], [3, 0], [0, 1], [3, 1]],
+    [[2, 2], [1, 2], [2, 3], [1, 3]],
+    [[0, 2], [1, 2], [0, 3], [1, 3]],
+    [[2, 0], [1, 0], [2, 3], [1, 3]],
+    [[0, 0], [1, 0], [0, 3], [1, 3]],
+    [[2, 2], [3, 2], [2, 3], [3, 3]],
+    [[0, 2], [3, 2], [0, 3], [3, 3]],
+    [[2, 0], [3, 0], [2, 3], [3, 3]],
+    [[0, 0], [3, 0], [0, 3], [3, 3]],
+]
 
-def compose_shape(sheet: Image.Image, origin_qx: int, origin_qy: int, shape: int) -> Image.Image:
+
+def compose_quarters(
+    sheet: Image.Image,
+    origin_qx: int,
+    origin_qy: int,
+    quarters: list[list[int]],
+) -> Image.Image:
     tile = Image.new("RGBA", (TILE, TILE))
-    for index, (qx, qy) in enumerate(FLOOR_AUTOTILE_TABLE[shape]):
+    for index, (qx, qy) in enumerate(quarters):
         src_x = (origin_qx + qx) * QUARTER
         src_y = (origin_qy + qy) * QUARTER
         quarter = sheet.crop((src_x, src_y, src_x + QUARTER, src_y + QUARTER))
@@ -83,11 +109,25 @@ def compose_shape(sheet: Image.Image, origin_qx: int, origin_qy: int, shape: int
     return tile
 
 
+def compose_shape(sheet: Image.Image, origin_qx: int, origin_qy: int, shape: int) -> Image.Image:
+    return compose_quarters(sheet, origin_qx, origin_qy, FLOOR_AUTOTILE_TABLE[shape])
+
+
 def write_shape_atlas(sheet: Image.Image, origin_qx: int, origin_qy: int, dest: Path) -> None:
     atlas = Image.new("RGBA", (8 * TILE, 6 * TILE))
     for shape in range(48):
         tile = compose_shape(sheet, origin_qx, origin_qy, shape)
         atlas.paste(tile, ((shape % 8) * TILE, (shape // 8) * TILE))
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    atlas.save(dest)
+    print(f"wrote {dest.relative_to(ROOT)} {atlas.size}")
+
+
+def write_wall_atlas(sheet: Image.Image, origin_qx: int, origin_qy: int, dest: Path) -> None:
+    atlas = Image.new("RGBA", (4 * TILE, 4 * TILE))
+    for shape in range(16):
+        tile = compose_quarters(sheet, origin_qx, origin_qy, WALL_AUTOTILE_TABLE[shape])
+        atlas.paste(tile, ((shape % 4) * TILE, (shape // 4) * TILE))
     dest.parent.mkdir(parents=True, exist_ok=True)
     atlas.save(dest)
     print(f"wrote {dest.relative_to(ROOT)} {atlas.size}")
@@ -112,14 +152,19 @@ def stamp_tiles(sheet: Image.Image, cells: list[tuple[int, int]], dest: Path) ->
 def main() -> None:
     a1 = Image.open(TILESET_DIR / "Fantasy_Outside_A1.png").convert("RGBA")
     a2 = Image.open(TILESET_DIR / "Fantasy_Outside_A2.png").convert("RGBA")
+    a4 = Image.open(TILESET_DIR / "Fantasy_Outside_A4.png").convert("RGBA")
     d_sheet = Image.open(TILESET_DIR / "Fantasy_Outside_D.png").convert("RGBA")
 
     # A2 kinds are 8 columns x 4 rows of 2x3 tile blocks.
     write_shape_atlas(a2, 0, 0, OUT_DIR / "grass_autotiles.png")
     write_shape_atlas(a2, 4, 0, OUT_DIR / "dirt_autotiles.png")
     write_shape_atlas(a2, 8, 0, OUT_DIR / "stone_autotiles.png")
+    write_shape_atlas(a2, 12, 0, OUT_DIR / "cobble_autotiles.png")
     # A1 water kind 0, animation frame 0 occupies the top-left 2x3 block.
     write_shape_atlas(a1, 0, 0, OUT_DIR / "water_autotiles.png")
+    # A4 band 1 wall-top kind 2 is grey stone; band 0 wall-side kind 2 is the matching cliff face.
+    write_shape_atlas(a4, 8, 10, OUT_DIR / "wall_stone_top_autotiles.png")
+    write_wall_atlas(a4, 8, 6, OUT_DIR / "wall_stone_side_autotiles.png")
 
     stamp_tiles(
         d_sheet,

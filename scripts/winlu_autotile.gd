@@ -4,6 +4,7 @@ extends RefCounted
 ## Expanded sheets store shapes 0-47 in an 8x6 grid of 48x48 tiles.
 
 const ATLAS_COLUMNS := 8
+const WALL_ATLAS_COLUMNS := 4
 
 
 static func shape_from_neighbors(
@@ -39,6 +40,60 @@ static func shape_from_neighbors(
 
 static func atlas_coords_for_shape(shape: int) -> Vector2i:
 	return Vector2i(shape % ATLAS_COLUMNS, int(shape / ATLAS_COLUMNS))
+
+
+static func atlas_coords_for_wall_shape(shape: int) -> Vector2i:
+	return Vector2i(shape % WALL_ATLAS_COLUMNS, int(shape / WALL_ATLAS_COLUMNS))
+
+
+static func wall_shape_from_neighbors(north: bool, east: bool, south: bool, west: bool) -> int:
+	var coords := [
+		Vector2i(2 if west else 0, 2 if north else 0),
+		Vector2i(1 if east else 3, 2 if north else 0),
+		Vector2i(2 if west else 0, 1 if south else 3),
+		Vector2i(1 if east else 3, 1 if south else 3),
+	]
+	var table := _wall_table()
+	for shape in range(table.size()):
+		if table[shape] == coords:
+			return shape
+	return 0
+
+
+static func floor_peering_from_shape(shape: int) -> Dictionary:
+	## Returns the unique MATCH_CORNERS_AND_SIDES neighbor mask for a floor shape.
+	## Shape 46 is an unused RPG Maker extra and has no Godot peering mask.
+	for bits in range(256):
+		var north := bool(bits & 1)
+		var east := bool(bits & 2)
+		var south := bool(bits & 4)
+		var west := bool(bits & 8)
+		var north_east := bool(bits & 16)
+		var south_east := bool(bits & 32)
+		var south_west := bool(bits & 64)
+		var north_west := bool(bits & 128)
+		if north_east and not (north and east):
+			continue
+		if south_east and not (south and east):
+			continue
+		if south_west and not (south and west):
+			continue
+		if north_west and not (north and west):
+			continue
+		if shape_from_neighbors(
+				north, east, south, west, north_west, north_east, south_east, south_west
+			) == shape:
+			return {
+				"north": north,
+				"east": east,
+				"south": south,
+				"west": west,
+				"north_east": north_east,
+				"south_east": south_east,
+				"south_west": south_west,
+				"north_west": north_west,
+			}
+	return {}
 
 
 static func _quarter_state(vertical: bool, horizontal: bool, diagonal: bool) -> String:
@@ -164,4 +219,25 @@ static func _floor_table() -> Array:
 		[Vector2i(2, 2), Vector2i(3, 2), Vector2i(2, 5), Vector2i(3, 5)],
 		[Vector2i(0, 2), Vector2i(3, 2), Vector2i(0, 5), Vector2i(3, 5)],
 		[Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)],
+	]
+
+
+static func _wall_table() -> Array:
+	return [
+		[Vector2i(2, 2), Vector2i(1, 2), Vector2i(2, 1), Vector2i(1, 1)],
+		[Vector2i(0, 2), Vector2i(1, 2), Vector2i(0, 1), Vector2i(1, 1)],
+		[Vector2i(2, 0), Vector2i(1, 0), Vector2i(2, 1), Vector2i(1, 1)],
+		[Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)],
+		[Vector2i(2, 2), Vector2i(3, 2), Vector2i(2, 1), Vector2i(3, 1)],
+		[Vector2i(0, 2), Vector2i(3, 2), Vector2i(0, 1), Vector2i(3, 1)],
+		[Vector2i(2, 0), Vector2i(3, 0), Vector2i(2, 1), Vector2i(3, 1)],
+		[Vector2i(0, 0), Vector2i(3, 0), Vector2i(0, 1), Vector2i(3, 1)],
+		[Vector2i(2, 2), Vector2i(1, 2), Vector2i(2, 3), Vector2i(1, 3)],
+		[Vector2i(0, 2), Vector2i(1, 2), Vector2i(0, 3), Vector2i(1, 3)],
+		[Vector2i(2, 0), Vector2i(1, 0), Vector2i(2, 3), Vector2i(1, 3)],
+		[Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 3), Vector2i(1, 3)],
+		[Vector2i(2, 2), Vector2i(3, 2), Vector2i(2, 3), Vector2i(3, 3)],
+		[Vector2i(0, 2), Vector2i(3, 2), Vector2i(0, 3), Vector2i(3, 3)],
+		[Vector2i(2, 0), Vector2i(3, 0), Vector2i(2, 3), Vector2i(3, 3)],
+		[Vector2i(0, 0), Vector2i(3, 0), Vector2i(0, 3), Vector2i(3, 3)],
 	]

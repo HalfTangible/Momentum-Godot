@@ -3,6 +3,7 @@ extends Node2D
 const PLAYER_SCRIPT := preload("res://scripts/player.gd")
 const AUTOTILE := preload("res://scripts/winlu_autotile.gd")
 const IDLE_SHEET: Texture2D = preload("res://assets/characters/idle_sheet.png")
+const WINLU_TILESET_PATH := "res://assets/tiles/winlu/winlu_exterior.tres"
 
 const GRASS_ATLAS: Texture2D = preload("res://assets/tiles/winlu/generated/grass_autotiles.png")
 const DIRT_ATLAS: Texture2D = preload("res://assets/tiles/winlu/generated/dirt_autotiles.png")
@@ -26,10 +27,7 @@ const SOURCE_GRASS := 0
 const SOURCE_DIRT := 1
 const SOURCE_STONE := 2
 const SOURCE_WATER := 3
-const SOURCE_A5 := 4
-const SOURCE_B := 5
-const SOURCE_C := 6
-const SOURCE_D := 7
+const SOURCE_A5 := 7
 
 var _ground: TileMapLayer
 var _paths: TileMapLayer
@@ -42,8 +40,9 @@ var _water_cells: Dictionary = {}
 
 func _ready() -> void:
 	y_sort_enabled = true
-	_create_tileset_layers()
-	_paint_terrain()
+	_bind_or_create_layers()
+	if _map_needs_paint():
+		_paint_terrain()
 	_create_props()
 	_create_boundaries()
 	_create_encounters()
@@ -55,26 +54,46 @@ func world_pixel_size() -> Vector2:
 	return Vector2(MAP_SIZE.x * TILE_SIZE, MAP_SIZE.y * TILE_SIZE)
 
 
-func _create_tileset_layers() -> void:
-	var tile_set := TileSet.new()
-	tile_set.tile_size = Vector2i(TILE_SIZE, TILE_SIZE)
-	tile_set.add_physics_layer()
-	tile_set.set_physics_layer_collision_layer(0, 1)
-	tile_set.set_physics_layer_collision_mask(0, 1)
+func _bind_or_create_layers() -> void:
+	_ground = get_node_or_null("Ground") as TileMapLayer
+	_paths = get_node_or_null("Paths") as TileMapLayer
+	_water = get_node_or_null("Water") as TileMapLayer
+	_detail = get_node_or_null("Detail") as TileMapLayer
+	if _ground != null and _paths != null and _water != null and _detail != null:
+		return
+	_create_tileset_layers()
 
-	_add_atlas_source(tile_set, SOURCE_GRASS, GRASS_ATLAS, 8, 6, false)
-	_add_atlas_source(tile_set, SOURCE_DIRT, DIRT_ATLAS, 8, 6, false)
-	_add_atlas_source(tile_set, SOURCE_STONE, STONE_ATLAS, 8, 6, false)
-	_add_atlas_source(tile_set, SOURCE_WATER, WATER_ATLAS, 8, 6, true)
-	_add_atlas_source(tile_set, SOURCE_A5, A5_TEXTURE, 8, 16, false)
-	_add_atlas_source(tile_set, SOURCE_B, B_TEXTURE, 16, 16, false)
-	_add_atlas_source(tile_set, SOURCE_C, C_TEXTURE, 16, 16, false)
-	_add_atlas_source(tile_set, SOURCE_D, D_TEXTURE, 16, 16, false)
+
+func _map_needs_paint() -> bool:
+	return _ground.get_used_cells().is_empty()
+
+
+func _create_tileset_layers() -> void:
+	var tile_set: TileSet = load(WINLU_TILESET_PATH)
+	if tile_set == null:
+		tile_set = _build_fallback_tileset()
 
 	_ground = _make_layer("Ground", tile_set, 0)
 	_paths = _make_layer("Paths", tile_set, 1)
 	_water = _make_layer("Water", tile_set, 2)
 	_detail = _make_layer("Detail", tile_set, 3)
+
+
+func _build_fallback_tileset() -> TileSet:
+	var tile_set := TileSet.new()
+	tile_set.tile_size = Vector2i(TILE_SIZE, TILE_SIZE)
+	tile_set.add_physics_layer()
+	tile_set.set_physics_layer_collision_layer(0, 1)
+	tile_set.set_physics_layer_collision_mask(0, 1)
+	_add_atlas_source(tile_set, SOURCE_GRASS, GRASS_ATLAS, 8, 6, false)
+	_add_atlas_source(tile_set, SOURCE_DIRT, DIRT_ATLAS, 8, 6, false)
+	_add_atlas_source(tile_set, SOURCE_STONE, STONE_ATLAS, 8, 6, false)
+	_add_atlas_source(tile_set, SOURCE_WATER, WATER_ATLAS, 8, 6, true)
+	_add_atlas_source(tile_set, 4, A5_TEXTURE, 8, 16, false)
+	_add_atlas_source(tile_set, 5, B_TEXTURE, 16, 16, false)
+	_add_atlas_source(tile_set, 6, C_TEXTURE, 16, 16, false)
+	_add_atlas_source(tile_set, 7, D_TEXTURE, 16, 16, false)
+	return tile_set
 
 
 func _add_atlas_source(
@@ -106,6 +125,9 @@ func _add_atlas_source(
 
 
 func _make_layer(layer_name: String, tile_set: TileSet, z: int) -> TileMapLayer:
+	var existing := get_node_or_null(layer_name) as TileMapLayer
+	if existing != null:
+		return existing
 	var layer := TileMapLayer.new()
 	layer.name = layer_name
 	layer.tile_set = tile_set
@@ -130,7 +152,6 @@ func _paint_terrain() -> void:
 	_paint_autotile_layer(_paths, SOURCE_STONE, _stone_cells)
 	_paint_autotile_layer(_water, SOURCE_WATER, _water_cells)
 
-	# A5 grass accents keep the field from looking perfectly uniform.
 	var accents := [
 		Vector2i(4, 4), Vector2i(11, 3), Vector2i(18, 5), Vector2i(7, 15),
 		Vector2i(22, 18), Vector2i(33, 19), Vector2i(15, 20), Vector2i(27, 11),
@@ -197,6 +218,8 @@ func _is_open_ground(cell: Vector2i) -> bool:
 
 
 func _create_props() -> void:
+	if get_node_or_null("OakA0") != null:
+		return
 	var oak_a_positions := [
 		Vector2(3, 3), Vector2(12, 2), Vector2(28, 2), Vector2(38, 2),
 		Vector2(3, 21), Vector2(14, 21), Vector2(23, 21), Vector2(37, 15),
@@ -211,19 +234,19 @@ func _create_props() -> void:
 		Vector2(27, 3), Vector2(38, 21), Vector2(15, 21), Vector2(29, 15),
 	]
 	for index in range(oak_a_positions.size()):
-		_add_prop(TREE_OAK_A, oak_a_positions[index], Vector2(0, -96), 16.0, true)
+		_add_prop(TREE_OAK_A, oak_a_positions[index], Vector2(0, -96), 16.0, true, "OakA%d" % index)
 	for index in range(oak_b_positions.size()):
-		_add_prop(TREE_OAK_B, oak_b_positions[index], Vector2(0, -96), 16.0, true)
+		_add_prop(TREE_OAK_B, oak_b_positions[index], Vector2(0, -96), 16.0, true, "OakB%d" % index)
 	for index in range(pine_positions.size()):
-		_add_prop(TREE_PINE, pine_positions[index], Vector2(0, -120), 14.0, true)
+		_add_prop(TREE_PINE, pine_positions[index], Vector2(0, -120), 14.0, true, "Pine%d" % index)
 
-	_add_prop(CLIFF_TEXTURE, Vector2(26, 2), Vector2(0, -48), 70.0, true)
-	_add_prop(ROCK_TEXTURE, Vector2(25, 14), Vector2(0, -36), 28.0, true)
-	_add_prop(ROCK_TEXTURE, Vector2(7, 14), Vector2(0, -36), 28.0, true)
-	_add_prop(BUSH_TEXTURE, Vector2(12, 14), Vector2(0, -18), 0.0, false)
-	_add_prop(BUSH_TEXTURE, Vector2(21, 14), Vector2(0, -18), 0.0, false)
-	_add_prop(BUSH_TEXTURE, Vector2(29, 15), Vector2(0, -18), 0.0, false)
-	_add_prop(BUSH_TEXTURE, Vector2(14, 8), Vector2(0, -18), 0.0, false)
+	_add_prop(CLIFF_TEXTURE, Vector2(26, 2), Vector2(0, -48), 70.0, true, "CliffProp")
+	_add_prop(ROCK_TEXTURE, Vector2(25, 14), Vector2(0, -36), 28.0, true, "RockA")
+	_add_prop(ROCK_TEXTURE, Vector2(7, 14), Vector2(0, -36), 28.0, true, "RockB")
+	_add_prop(BUSH_TEXTURE, Vector2(12, 14), Vector2(0, -18), 0.0, false, "BushA")
+	_add_prop(BUSH_TEXTURE, Vector2(21, 14), Vector2(0, -18), 0.0, false, "BushB")
+	_add_prop(BUSH_TEXTURE, Vector2(29, 15), Vector2(0, -18), 0.0, false, "BushC")
+	_add_prop(BUSH_TEXTURE, Vector2(14, 8), Vector2(0, -18), 0.0, false, "BushD")
 
 
 func _add_prop(
@@ -231,9 +254,11 @@ func _add_prop(
 		tile_position: Vector2,
 		sprite_offset: Vector2,
 		collision_radius: float,
-		solid: bool
+		solid: bool,
+		prop_name: String
 	) -> void:
 	var body := StaticBody2D.new()
+	body.name = prop_name
 	body.position = Vector2(
 		tile_position.x * TILE_SIZE + TILE_SIZE * 0.5,
 		tile_position.y * TILE_SIZE + TILE_SIZE * 0.5
@@ -259,14 +284,19 @@ func _add_prop(
 
 
 func _create_boundaries() -> void:
+	if get_node_or_null("MapBounds") != null:
+		return
+	var bounds := Node2D.new()
+	bounds.name = "MapBounds"
+	add_child(bounds)
 	var size := world_pixel_size()
-	_add_wall(Vector2(size.x * 0.5, -12), Vector2(size.x, 24))
-	_add_wall(Vector2(size.x * 0.5, size.y + 12), Vector2(size.x, 24))
-	_add_wall(Vector2(-12, size.y * 0.5), Vector2(24, size.y))
-	_add_wall(Vector2(size.x + 12, size.y * 0.5), Vector2(24, size.y))
+	_add_wall(bounds, Vector2(size.x * 0.5, -12), Vector2(size.x, 24))
+	_add_wall(bounds, Vector2(size.x * 0.5, size.y + 12), Vector2(size.x, 24))
+	_add_wall(bounds, Vector2(-12, size.y * 0.5), Vector2(24, size.y))
+	_add_wall(bounds, Vector2(size.x + 12, size.y * 0.5), Vector2(24, size.y))
 
 
-func _add_wall(center: Vector2, size: Vector2) -> void:
+func _add_wall(parent: Node2D, center: Vector2, size: Vector2) -> void:
 	var body := StaticBody2D.new()
 	body.position = center
 	var collision := CollisionShape2D.new()
@@ -274,7 +304,7 @@ func _add_wall(center: Vector2, size: Vector2) -> void:
 	shape.size = size
 	collision.shape = shape
 	body.add_child(collision)
-	add_child(body)
+	parent.add_child(body)
 
 
 func _create_encounters() -> void:
@@ -333,6 +363,8 @@ func _on_encounter_body_entered(body: Node2D, encounter_id: String) -> void:
 
 
 func _create_player() -> void:
+	if get_node_or_null("Player") != null:
+		return
 	var player := CharacterBody2D.new()
 	player.name = "Player"
 	player.set_script(PLAYER_SCRIPT)

@@ -7,7 +7,8 @@ repository was inspected read-only and has not been changed.
 ## Running
 
 Open `project.godot` with Redot 26.2 or Godot 4.5 or later, or run the project
-with the engine executable. The project starts on the Winlu exterior overworld.
+with the engine executable. The project starts on the Winlu exterior overworld. New maps can be painted in
+the editor from `scenes/maps/map_template.tscn`; see `docs/map-painting.md`.
 
 - Move with **WASD** or the **arrow keys**.
 - Walk into a marked forest encounter to start a battle.
@@ -91,4 +92,10 @@ Verify battle controls fit the 480×270 logical viewport with:
 
 ```text
 godot --headless --path . --script res://tests/ui_layout_checks.gd
+```
+
+Verify the shared Winlu TileSet terrains, peering bits, and map scenes with:
+
+```text
+godot --headless --path . --script res://tests/tileset_terrain_checks.gd
 ```
