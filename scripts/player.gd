@@ -3,8 +3,10 @@ extends CharacterBody2D
 const WALK_SHEET: Texture2D = preload("res://assets/characters/walk_sheet.png")
 const IDLE_SHEET: Texture2D = preload("res://assets/characters/idle_sheet.png")
 const FRAME_SIZE := 64
-const MOVE_SPEED := 78.0
+const SPRITE_SCALE := 3.0
+const MOVE_SPEED := 210.0
 const IDLE_FRAME_COUNT := 12
+const WORLD_PIXEL_SIZE := Vector2(1920, 1152)
 
 var facing := "down"
 var animated_sprite: AnimatedSprite2D
@@ -14,17 +16,18 @@ func _ready() -> void:
 	add_to_group("player")
 	animated_sprite = AnimatedSprite2D.new()
 	animated_sprite.sprite_frames = _build_sprite_frames()
-	animated_sprite.position = Vector2(0, -8)
+	animated_sprite.scale = Vector2(SPRITE_SCALE, SPRITE_SCALE)
+	animated_sprite.position = Vector2(0, -24)
 	animated_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(animated_sprite)
 	animated_sprite.play("idle_down")
 
 	var collision := CollisionShape2D.new()
 	var capsule := CapsuleShape2D.new()
-	capsule.radius = 5.0
-	capsule.height = 16.0
+	capsule.radius = 12.0
+	capsule.height = 36.0
 	collision.shape = capsule
-	collision.position = Vector2(0, -5)
+	collision.position = Vector2(0, -12)
 	add_child(collision)
 
 	var camera := Camera2D.new()
@@ -32,8 +35,8 @@ func _ready() -> void:
 	camera.position_smoothing_speed = 5.0
 	camera.limit_left = 0
 	camera.limit_top = 0
-	camera.limit_right = 960
-	camera.limit_bottom = 544
+	camera.limit_right = int(WORLD_PIXEL_SIZE.x)
+	camera.limit_bottom = int(WORLD_PIXEL_SIZE.y)
 	add_child(camera)
 	camera.make_current()
 

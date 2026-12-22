@@ -6,8 +6,8 @@ repository was inspected read-only and has not been changed.
 
 ## Running
 
-Open `project.godot` with Godot 4.5 or later, or run the project with the
-Godot executable. The project starts in the Summer Forest prototype.
+Open `project.godot` with Redot 26.2 or Godot 4.5 or later, or run the project
+with the engine executable. The project starts on the Winlu exterior overworld.
 
 - Move with **WASD** or the **arrow keys**.
 - Walk into a marked forest encounter to start a battle.
@@ -17,8 +17,8 @@ Godot executable. The project starts in the Summer Forest prototype.
 
 ## Ported gameplay
 
-- A traversable forest map using the source project's 16-pixel grass tiles,
-  forest atlas, and top-down character sprites.
+- A traversable overworld using Winlu Fantasy Exterior 48-pixel RPG tiles,
+  expanded A1/A2 autotiles, and the existing top-down character sprites.
 - Three one-time encounters, each selecting a Goblin, Wolf, or Slime.
 - The source test combatants' baseline stats: 100 Health, 10 Momentum,
   10 Motive, and 3 Skill.
@@ -60,15 +60,16 @@ ability framework are not reproduced.
 
 ## Art credits
 
-The forest tiles and atlas are from the source repository and are credited
-there to Majek (Fiverr). The character sprite sheets are from the source
-repository's ZeggyGames top-down character pack (itch.io). The Unity README
-does not include the original asset license terms; verify those terms before
-redistributing this port or its art outside the original project.
+The overworld uses the Winlu Fantasy Exterior remaster tileset supplied with
+this project. Sheet layout notes are in `assets/tiles/winlu/README.md`.
+The earlier commissioned `assets/tiles/summer_forest_atlas.png` is kept unused
+for later placement. The character sprite sheets are from the source
+repository's ZeggyGames top-down character pack (itch.io). Verify each pack's
+license terms before redistributing the art outside this project.
 
 ## Validation
 
-With Godot installed, import/parse the project headlessly with:
+With Redot or Godot installed, import/parse the project headlessly with:
 
 ```text
 godot --headless --editor --path . --quit

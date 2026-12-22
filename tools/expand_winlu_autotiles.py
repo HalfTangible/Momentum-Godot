@@ -1,0 +1,150 @@
+#!/usr/bin/env python3
+"""Expand Winlu RPG Maker autotile blocks into Godot-ready 48x48 atlases.
+
+A1/A2 sheets store each material as a 2x3 block of quarter-tiles. Godot TileMaps
+need finished 48x48 tiles, so this script assembles the 48 RPG Maker floor shapes
+(0-47) for the materials the overworld uses.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parents[1]
+TILESET_DIR = ROOT / "assets/tiles/winlu/tilesets"
+OUT_DIR = ROOT / "assets/tiles/winlu/generated"
+
+TILE = 48
+QUARTER = 24
+
+# RPG Maker MV/MZ FLOOR_AUTOTILE_TABLE. Each entry is TL, TR, BL, BR quarter coords
+# relative to the 4x6 quarter-tile autotile block.
+FLOOR_AUTOTILE_TABLE = [
+    [[2, 4], [1, 4], [2, 3], [1, 3]],
+    [[2, 0], [1, 4], [2, 3], [1, 3]],
+    [[2, 4], [3, 0], [2, 3], [1, 3]],
+    [[2, 0], [3, 0], [2, 3], [1, 3]],
+    [[2, 4], [1, 4], [2, 3], [3, 1]],
+    [[2, 0], [1, 4], [2, 3], [3, 1]],
+    [[2, 4], [3, 0], [2, 3], [3, 1]],
+    [[2, 0], [3, 0], [2, 3], [3, 1]],
+    [[2, 4], [1, 4], [2, 1], [1, 3]],
+    [[2, 0], [1, 4], [2, 1], [1, 3]],
+    [[2, 4], [3, 0], [2, 1], [1, 3]],
+    [[2, 0], [3, 0], [2, 1], [1, 3]],
+    [[2, 4], [1, 4], [2, 1], [3, 1]],
+    [[2, 0], [1, 4], [2, 1], [3, 1]],
+    [[2, 4], [3, 0], [2, 1], [3, 1]],
+    [[2, 0], [3, 0], [2, 1], [3, 1]],
+    [[0, 4], [1, 4], [0, 3], [1, 3]],
+    [[0, 4], [3, 0], [0, 3], [1, 3]],
+    [[0, 4], [1, 4], [0, 3], [3, 1]],
+    [[0, 4], [3, 0], [0, 3], [3, 1]],
+    [[2, 2], [1, 2], [2, 3], [1, 3]],
+    [[2, 2], [1, 2], [2, 3], [3, 1]],
+    [[2, 2], [1, 2], [2, 1], [1, 3]],
+    [[2, 2], [1, 2], [2, 1], [3, 1]],
+    [[2, 4], [3, 4], [2, 3], [3, 3]],
+    [[2, 4], [3, 4], [2, 1], [3, 3]],
+    [[2, 0], [3, 4], [2, 3], [3, 3]],
+    [[2, 0], [3, 4], [2, 1], [3, 3]],
+    [[2, 4], [1, 4], [2, 5], [1, 5]],
+    [[2, 0], [1, 4], [2, 5], [1, 5]],
+    [[2, 4], [3, 0], [2, 5], [1, 5]],
+    [[2, 0], [3, 0], [2, 5], [1, 5]],
+    [[0, 4], [3, 4], [0, 3], [3, 3]],
+    [[2, 2], [1, 2], [2, 5], [1, 5]],
+    [[0, 2], [1, 2], [0, 3], [1, 3]],
+    [[0, 2], [1, 2], [0, 3], [3, 1]],
+    [[2, 2], [3, 2], [2, 3], [3, 3]],
+    [[2, 2], [3, 2], [2, 1], [3, 3]],
+    [[2, 4], [3, 4], [2, 5], [3, 5]],
+    [[2, 0], [3, 4], [2, 5], [3, 5]],
+    [[0, 4], [1, 4], [0, 5], [1, 5]],
+    [[0, 4], [3, 0], [0, 5], [1, 5]],
+    [[0, 2], [3, 2], [0, 3], [3, 3]],
+    [[0, 2], [1, 2], [0, 5], [1, 5]],
+    [[0, 4], [3, 4], [0, 5], [3, 5]],
+    [[2, 2], [3, 2], [2, 5], [3, 5]],
+    [[0, 2], [3, 2], [0, 5], [3, 5]],
+    [[0, 0], [1, 0], [0, 1], [1, 1]],
+]
+
+
+def compose_shape(sheet: Image.Image, origin_qx: int, origin_qy: int, shape: int) -> Image.Image:
+    tile = Image.new("RGBA", (TILE, TILE))
+    for index, (qx, qy) in enumerate(FLOOR_AUTOTILE_TABLE[shape]):
+        src_x = (origin_qx + qx) * QUARTER
+        src_y = (origin_qy + qy) * QUARTER
+        quarter = sheet.crop((src_x, src_y, src_x + QUARTER, src_y + QUARTER))
+        tile.paste(quarter, ((index % 2) * QUARTER, (index // 2) * QUARTER))
+    return tile
+
+
+def write_shape_atlas(sheet: Image.Image, origin_qx: int, origin_qy: int, dest: Path) -> None:
+    atlas = Image.new("RGBA", (8 * TILE, 6 * TILE))
+    for shape in range(48):
+        tile = compose_shape(sheet, origin_qx, origin_qy, shape)
+        atlas.paste(tile, ((shape % 8) * TILE, (shape // 8) * TILE))
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    atlas.save(dest)
+    print(f"wrote {dest.relative_to(ROOT)} {atlas.size}")
+
+
+def stamp_tiles(sheet: Image.Image, cells: list[tuple[int, int]], dest: Path) -> None:
+    if not cells:
+        raise ValueError(f"no cells for {dest}")
+    min_x = min(x for x, _ in cells)
+    min_y = min(y for _, y in cells)
+    max_x = max(x for x, _ in cells)
+    max_y = max(y for _, y in cells)
+    canvas = Image.new("RGBA", ((max_x - min_x + 1) * TILE, (max_y - min_y + 1) * TILE))
+    for x, y in cells:
+        tile = sheet.crop((x * TILE, y * TILE, (x + 1) * TILE, (y + 1) * TILE))
+        canvas.paste(tile, ((x - min_x) * TILE, (y - min_y) * TILE), tile)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    canvas.save(dest)
+    print(f"wrote {dest.relative_to(ROOT)} {canvas.size}")
+
+
+def main() -> None:
+    a1 = Image.open(TILESET_DIR / "Fantasy_Outside_A1.png").convert("RGBA")
+    a2 = Image.open(TILESET_DIR / "Fantasy_Outside_A2.png").convert("RGBA")
+    d_sheet = Image.open(TILESET_DIR / "Fantasy_Outside_D.png").convert("RGBA")
+
+    # A2 kinds are 8 columns x 4 rows of 2x3 tile blocks.
+    write_shape_atlas(a2, 0, 0, OUT_DIR / "grass_autotiles.png")
+    write_shape_atlas(a2, 4, 0, OUT_DIR / "dirt_autotiles.png")
+    write_shape_atlas(a2, 8, 0, OUT_DIR / "stone_autotiles.png")
+    # A1 water kind 0, animation frame 0 occupies the top-left 2x3 block.
+    write_shape_atlas(a1, 0, 0, OUT_DIR / "water_autotiles.png")
+
+    stamp_tiles(
+        d_sheet,
+        [(x, y) for y in range(5) for x in range(3)],
+        OUT_DIR / "tree_oak_a.png",
+    )
+    stamp_tiles(
+        d_sheet,
+        [(x, y) for y in range(2, 5) for x in range(3, 7)]
+        + [(x, y) for y in range(5, 7) for x in range(4, 7)],
+        OUT_DIR / "tree_oak_b.png",
+    )
+    stamp_tiles(
+        d_sheet,
+        [(x, y) for y in range(8, 14) for x in range(5, 8)],
+        OUT_DIR / "tree_pine.png",
+    )
+    stamp_tiles(d_sheet, [(9, 7), (10, 7), (11, 7)], OUT_DIR / "bush.png")
+    stamp_tiles(d_sheet, [(8, 5), (9, 5), (10, 5), (8, 6), (9, 6), (10, 6)], OUT_DIR / "rock.png")
+    stamp_tiles(
+        d_sheet,
+        [(x, y) for y in range(3) for x in range(8, 12)],
+        OUT_DIR / "cliff.png",
+    )
+
+
+if __name__ == "__main__":
+    main()
