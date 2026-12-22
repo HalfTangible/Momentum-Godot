@@ -32,7 +32,7 @@ Paint maps in the editor with `assets/tiles/winlu/winlu_exterior.tres`.
 1. Duplicate `scenes/maps/map_template.tscn`.
 2. Select a TileMapLayer and open the TileMap panel.
 3. Paint **Terrains** for grass, dirt, stone, cobble, water, and walls.
-4. Stamp props from the **Tiles** tab using the A5/B/C/D/Roofs atlases.
+4. Stamp whole trees from the `stamp_tree_*.png` sources, or stamp other props from the A5/B/C/D/Roofs atlases. Maps do not place trees automatically.
 
 The full painting workflow is in `docs/map-painting.md`.
 

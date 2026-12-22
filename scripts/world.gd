@@ -14,13 +14,6 @@ const B_TEXTURE: Texture2D = preload("res://assets/tiles/winlu/tilesets/Fantasy_
 const C_TEXTURE: Texture2D = preload("res://assets/tiles/winlu/tilesets/Fantasy_Outside_C.png")
 const D_TEXTURE: Texture2D = preload("res://assets/tiles/winlu/tilesets/Fantasy_Outside_D.png")
 
-const TREE_OAK_A: Texture2D = preload("res://assets/tiles/winlu/generated/tree_oak_a.png")
-const TREE_OAK_B: Texture2D = preload("res://assets/tiles/winlu/generated/tree_oak_b.png")
-const TREE_PINE: Texture2D = preload("res://assets/tiles/winlu/generated/tree_pine.png")
-const BUSH_TEXTURE: Texture2D = preload("res://assets/tiles/winlu/generated/bush.png")
-const ROCK_TEXTURE: Texture2D = preload("res://assets/tiles/winlu/generated/rock.png")
-const CLIFF_TEXTURE: Texture2D = preload("res://assets/tiles/winlu/generated/cliff.png")
-
 const TILE_SIZE := 48
 const MAP_SIZE := Vector2i(40, 24)
 const SOURCE_GRASS := 0
@@ -43,7 +36,6 @@ func _ready() -> void:
 	_bind_or_create_layers()
 	if _map_needs_paint():
 		_paint_terrain()
-	_create_props()
 	_create_boundaries()
 	_create_encounters()
 	_create_player()
@@ -215,72 +207,6 @@ func _fill_rect(cells: Dictionary, x: int, y: int, width: int, height: int) -> v
 
 func _is_open_ground(cell: Vector2i) -> bool:
 	return not _dirt_cells.has(cell) and not _stone_cells.has(cell) and not _water_cells.has(cell)
-
-
-func _create_props() -> void:
-	if get_node_or_null("OakA0") != null:
-		return
-	var oak_a_positions := [
-		Vector2(3, 3), Vector2(12, 2), Vector2(28, 2), Vector2(38, 2),
-		Vector2(3, 21), Vector2(14, 21), Vector2(23, 21), Vector2(37, 15),
-		Vector2(2, 15), Vector2(25, 8),
-	]
-	var oak_b_positions := [
-		Vector2(8, 3), Vector2(19, 21), Vector2(32, 21), Vector2(38, 8),
-		Vector2(4, 17),
-	]
-	var pine_positions := [
-		Vector2(2, 8), Vector2(2, 12), Vector2(13, 7), Vector2(20, 8),
-		Vector2(27, 3), Vector2(38, 21), Vector2(15, 21), Vector2(29, 15),
-	]
-	for index in range(oak_a_positions.size()):
-		_add_prop(TREE_OAK_A, oak_a_positions[index], Vector2(0, -96), 16.0, true, "OakA%d" % index)
-	for index in range(oak_b_positions.size()):
-		_add_prop(TREE_OAK_B, oak_b_positions[index], Vector2(0, -96), 16.0, true, "OakB%d" % index)
-	for index in range(pine_positions.size()):
-		_add_prop(TREE_PINE, pine_positions[index], Vector2(0, -120), 14.0, true, "Pine%d" % index)
-
-	_add_prop(CLIFF_TEXTURE, Vector2(26, 2), Vector2(0, -48), 70.0, true, "CliffProp")
-	_add_prop(ROCK_TEXTURE, Vector2(25, 14), Vector2(0, -36), 28.0, true, "RockA")
-	_add_prop(ROCK_TEXTURE, Vector2(7, 14), Vector2(0, -36), 28.0, true, "RockB")
-	_add_prop(BUSH_TEXTURE, Vector2(12, 14), Vector2(0, -18), 0.0, false, "BushA")
-	_add_prop(BUSH_TEXTURE, Vector2(21, 14), Vector2(0, -18), 0.0, false, "BushB")
-	_add_prop(BUSH_TEXTURE, Vector2(29, 15), Vector2(0, -18), 0.0, false, "BushC")
-	_add_prop(BUSH_TEXTURE, Vector2(14, 8), Vector2(0, -18), 0.0, false, "BushD")
-
-
-func _add_prop(
-		texture: Texture2D,
-		tile_position: Vector2,
-		sprite_offset: Vector2,
-		collision_radius: float,
-		solid: bool,
-		prop_name: String
-	) -> void:
-	var body := StaticBody2D.new()
-	body.name = prop_name
-	body.position = Vector2(
-		tile_position.x * TILE_SIZE + TILE_SIZE * 0.5,
-		tile_position.y * TILE_SIZE + TILE_SIZE * 0.5
-	)
-	body.z_index = 4
-	body.y_sort_enabled = true
-
-	var sprite := Sprite2D.new()
-	sprite.texture = texture
-	sprite.centered = true
-	sprite.position = sprite_offset
-	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	body.add_child(sprite)
-
-	if solid:
-		var collision := CollisionShape2D.new()
-		var shape := CircleShape2D.new()
-		shape.radius = collision_radius
-		collision.shape = shape
-		collision.position = Vector2(0, -8)
-		body.add_child(collision)
-	add_child(body)
 
 
 func _create_boundaries() -> void:

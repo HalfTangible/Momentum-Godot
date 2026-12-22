@@ -14,6 +14,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 TILESET_DIR = ROOT / "assets/tiles/winlu/tilesets"
+CHARACTER_DIR = ROOT / "assets/tiles/winlu/characters"
 OUT_DIR = ROOT / "assets/tiles/winlu/generated"
 
 TILE = 48
@@ -133,6 +134,27 @@ def write_wall_atlas(sheet: Image.Image, origin_qx: int, origin_qy: int, dest: P
     print(f"wrote {dest.relative_to(ROOT)} {atlas.size}")
 
 
+def write_tree_stamp(sheet: Image.Image, cell: tuple[int, int], dest: Path) -> None:
+    # !$Big_Trees sheets store each tree in a 192x288 character cell.
+    cell_w, cell_h = 192, 288
+    left = cell[0] * cell_w
+    top = cell[1] * cell_h
+    region = sheet.crop((left, top, left + cell_w, top + cell_h))
+    bbox = region.getbbox()
+    if bbox is None:
+        raise ValueError(f"empty tree cell {cell} for {dest}")
+    trimmed = region.crop(bbox)
+    stamp_w = ((trimmed.width + TILE - 1) // TILE) * TILE
+    stamp_h = ((trimmed.height + TILE - 1) // TILE) * TILE
+    canvas = Image.new("RGBA", (stamp_w, stamp_h))
+    paste_x = (stamp_w - trimmed.width) // 2
+    paste_y = stamp_h - trimmed.height
+    canvas.paste(trimmed, (paste_x, paste_y), trimmed)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    canvas.save(dest)
+    print(f"wrote {dest.relative_to(ROOT)} {canvas.size}")
+
+
 def stamp_tiles(sheet: Image.Image, cells: list[tuple[int, int]], dest: Path) -> None:
     if not cells:
         raise ValueError(f"no cells for {dest}")
@@ -154,6 +176,7 @@ def main() -> None:
     a2 = Image.open(TILESET_DIR / "Fantasy_Outside_A2.png").convert("RGBA")
     a4 = Image.open(TILESET_DIR / "Fantasy_Outside_A4.png").convert("RGBA")
     d_sheet = Image.open(TILESET_DIR / "Fantasy_Outside_D.png").convert("RGBA")
+    big_trees = Image.open(CHARACTER_DIR / "!$Big_Trees_NoShadow.png").convert("RGBA")
 
     # A2 kinds are 8 columns x 4 rows of 2x3 tile blocks.
     write_shape_atlas(a2, 0, 0, OUT_DIR / "grass_autotiles.png")
@@ -165,6 +188,12 @@ def main() -> None:
     # A4 band 1 wall-top kind 2 is grey stone; band 0 wall-side kind 2 is the matching cliff face.
     write_shape_atlas(a4, 8, 10, OUT_DIR / "wall_stone_top_autotiles.png")
     write_wall_atlas(a4, 8, 6, OUT_DIR / "wall_stone_side_autotiles.png")
+
+    # Clean whole-tree stamps for editor placement. Bottom-aligned and padded to 48px.
+    write_tree_stamp(big_trees, (2, 1), OUT_DIR / "stamp_tree_oak.png")
+    write_tree_stamp(big_trees, (2, 0), OUT_DIR / "stamp_tree_pine.png")
+    write_tree_stamp(big_trees, (0, 1), OUT_DIR / "stamp_tree_round.png")
+    write_tree_stamp(big_trees, (1, 0), OUT_DIR / "stamp_tree_small.png")
 
     stamp_tiles(
         d_sheet,

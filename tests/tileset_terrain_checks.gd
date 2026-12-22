@@ -216,6 +216,16 @@ func _check_world_scene() -> bool:
 		return false
 	if not _expect(world.get_node_or_null("Player") != null, "The overworld should still spawn the player."):
 		return false
+	if not _expect(world.get_node_or_null("OakA0") == null and world.get_node_or_null("Pine0") == null,
+			"Opening the overworld should not auto-place trees."):
+		return false
+	if not _expect(world.get_node_or_null("CliffProp") == null and world.get_node_or_null("RockA") == null,
+			"Opening the overworld should not auto-place props."):
+		return false
+	var props_layer := world.get_node_or_null("Props") as TileMapLayer
+	if not _expect(props_layer != null and props_layer.get_used_cells().is_empty(),
+			"The overworld Props layer should stay empty until trees are painted."):
+		return false
 	if not await _check_water_blocks_player(world, water):
 		return false
 	world.queue_free()
@@ -232,9 +242,42 @@ func _check_world_scene() -> bool:
 		return false
 	if not _expect(template.get_node_or_null("Player") != null, "The map template should spawn a player at runtime."):
 		return false
+	if not _expect(template.get_node_or_null("OakA0") == null, "The map template should not auto-place trees."):
+		return false
+	var template_props := template.get_node_or_null("Props") as TileMapLayer
+	if not _expect(template_props != null and template_props.get_used_cells().is_empty(),
+			"The map template Props layer should start empty."):
+		return false
+	if not _check_tree_stamps(load(TILES.TILESET_PATH)):
+		return false
 	template.queue_free()
 	await process_frame
 	return true
+
+
+func _check_tree_stamps(tile_set: TileSet) -> bool:
+	for source_id in [
+		TILES.SOURCE_STAMP_OAK, TILES.SOURCE_STAMP_PINE,
+		TILES.SOURCE_STAMP_ROUND, TILES.SOURCE_STAMP_SMALL,
+	]:
+		if not _expect(tile_set.has_source(source_id), "Tree stamp source %d should exist." % source_id):
+			return false
+		var atlas := tile_set.get_source(source_id) as TileSetAtlasSource
+		if not _expect(atlas.has_tile(Vector2i.ZERO), "Tree stamp source %d should contain one whole-tree tile." % source_id):
+			return false
+		var tile_data := atlas.get_tile_data(Vector2i.ZERO, 0)
+		if not _expect(tile_data.get_collision_polygons_count(0) > 0, "Tree stamps should collide at the trunk."):
+			return false
+		if not _expect(atlas.texture_region_size.x % 48 == 0 and atlas.texture_region_size.y % 48 == 0,
+				"Tree stamps should be padded to the 48px grid."):
+			return false
+	var layer := TileMapLayer.new()
+	layer.tile_set = tile_set
+	root.add_child(layer)
+	layer.set_cell(Vector2i(2, 3), TILES.SOURCE_STAMP_OAK, Vector2i.ZERO)
+	var placed := layer.get_cell_source_id(Vector2i(2, 3)) == TILES.SOURCE_STAMP_OAK
+	layer.queue_free()
+	return _expect(placed, "A whole oak stamp should be placeable on a TileMapLayer.")
 
 
 func _check_water_blocks_player(world: Node, water: TileMapLayer) -> bool:

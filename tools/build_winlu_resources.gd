@@ -73,6 +73,10 @@ func _build_tileset() -> TileSet:
 	_add_prop_source(tile_set, TILES.SOURCE_ROOFS, "res://assets/tiles/winlu/tilesets/Fantasy_Roofs.png", 16, 16, "overhead")
 	_add_prop_source(tile_set, TILES.SOURCE_ROOFS_2, "res://assets/tiles/winlu/tilesets/Fantasy_Roofs_2.png", 16, 16, "overhead")
 	_add_prop_source(tile_set, TILES.SOURCE_CLIFF_DECOR, "res://assets/tiles/winlu/characters/!$Cliff_decoration.png", 9, 12, "props")
+	_add_stamp_source(tile_set, TILES.SOURCE_STAMP_OAK, "res://assets/tiles/winlu/generated/stamp_tree_oak.png", true)
+	_add_stamp_source(tile_set, TILES.SOURCE_STAMP_PINE, "res://assets/tiles/winlu/generated/stamp_tree_pine.png", true)
+	_add_stamp_source(tile_set, TILES.SOURCE_STAMP_ROUND, "res://assets/tiles/winlu/generated/stamp_tree_round.png", true)
+	_add_stamp_source(tile_set, TILES.SOURCE_STAMP_SMALL, "res://assets/tiles/winlu/generated/stamp_tree_small.png", true)
 	return tile_set
 
 
@@ -136,6 +140,37 @@ func _add_wall_source(tile_set: TileSet, source_id: int, path: String) -> void:
 						TILES.TERRAIN_WALL_SIDE if west else -1
 					)
 					_add_full_collision(tile_data)
+
+
+func _add_stamp_source(tile_set: TileSet, source_id: int, path: String, solid: bool) -> void:
+	var texture: Texture2D = load(path)
+	if texture == null:
+		push_error("Missing stamp texture: " + path)
+		return
+	var atlas := TileSetAtlasSource.new()
+	atlas.texture = texture
+	atlas.texture_region_size = Vector2i(texture.get_width(), texture.get_height())
+	tile_set.add_source(atlas, source_id)
+	# Region size is the whole stamp, so the atlas contains a single tile.
+	atlas.create_tile(Vector2i.ZERO)
+	var tile_data := atlas.get_tile_data(Vector2i.ZERO, 0)
+	tile_data.y_sort_origin = int(texture.get_height() / 2) - 8
+	if solid:
+		_add_trunk_collision(tile_data, texture.get_width(), texture.get_height())
+
+
+func _add_trunk_collision(tile_data: TileData, width: int, height: int) -> void:
+	var half_w := 14.0
+	var bottom := height * 0.5 - 4.0
+	var top := bottom - 28.0
+	if tile_data.get_collision_polygons_count(0) == 0:
+		tile_data.add_collision_polygon(0)
+	tile_data.set_collision_polygon_points(0, 0, PackedVector2Array([
+		Vector2(-half_w, top),
+		Vector2(half_w, top),
+		Vector2(half_w, bottom),
+		Vector2(-half_w, bottom),
+	]))
 
 
 func _add_prop_source(

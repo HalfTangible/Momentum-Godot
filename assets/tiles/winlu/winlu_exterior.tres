@@ -1,22 +1,26 @@
-[gd_resource type="TileSet" load_steps=29 format=3]
+[gd_resource type="TileSet" load_steps=37 format=3]
 
-[ext_resource type="Texture2D" path="res://assets/tiles/winlu/generated/grass_autotiles.png" id="1_xox2m"]
-[ext_resource type="Texture2D" path="res://assets/tiles/winlu/generated/dirt_autotiles.png" id="2_v4ura"]
-[ext_resource type="Texture2D" path="res://assets/tiles/winlu/tilesets/Fantasy_Outside_D.png" id="3_33liy"]
-[ext_resource type="Texture2D" path="res://assets/tiles/winlu/tilesets/Fantasy_Roofs.png" id="4_h01oo"]
-[ext_resource type="Texture2D" path="res://assets/tiles/winlu/tilesets/Fantasy_Roofs_2.png" id="5_kb4dq"]
-[ext_resource type="Texture2D" path="res://assets/tiles/winlu/characters/!$Cliff_decoration.png" id="6_m6yg2"]
-[ext_resource type="Texture2D" path="res://assets/tiles/winlu/generated/stone_autotiles.png" id="7_47pa3"]
-[ext_resource type="Texture2D" path="res://assets/tiles/winlu/generated/water_autotiles.png" id="8_k5dsl"]
-[ext_resource type="Texture2D" path="res://assets/tiles/winlu/generated/cobble_autotiles.png" id="9_eaky8"]
-[ext_resource type="Texture2D" path="res://assets/tiles/winlu/generated/wall_stone_top_autotiles.png" id="10_dfkov"]
-[ext_resource type="Texture2D" path="res://assets/tiles/winlu/generated/wall_stone_side_autotiles.png" id="11_aq2il"]
-[ext_resource type="Texture2D" path="res://assets/tiles/winlu/tilesets/Fantasy_Outside_A5.png" id="12_q0k2l"]
-[ext_resource type="Texture2D" path="res://assets/tiles/winlu/tilesets/Fantasy_Outside_B.png" id="13_ydkix"]
-[ext_resource type="Texture2D" path="res://assets/tiles/winlu/tilesets/Fantasy_Outside_C.png" id="14_cxim7"]
+[ext_resource type="Texture2D" path="res://assets/tiles/winlu/generated/grass_autotiles.png" id="1_kb4dq"]
+[ext_resource type="Texture2D" path="res://assets/tiles/winlu/generated/dirt_autotiles.png" id="2_m6yg2"]
+[ext_resource type="Texture2D" path="res://assets/tiles/winlu/tilesets/Fantasy_Outside_D.png" id="3_47pa3"]
+[ext_resource type="Texture2D" path="res://assets/tiles/winlu/tilesets/Fantasy_Roofs.png" id="4_k5dsl"]
+[ext_resource type="Texture2D" path="res://assets/tiles/winlu/tilesets/Fantasy_Roofs_2.png" id="5_eaky8"]
+[ext_resource type="Texture2D" path="res://assets/tiles/winlu/characters/!$Cliff_decoration.png" id="6_dfkov"]
+[ext_resource type="Texture2D" path="res://assets/tiles/winlu/generated/stamp_tree_oak.png" id="7_aq2il"]
+[ext_resource type="Texture2D" path="res://assets/tiles/winlu/generated/stamp_tree_pine.png" id="8_q0k2l"]
+[ext_resource type="Texture2D" path="res://assets/tiles/winlu/generated/stamp_tree_round.png" id="9_ydkix"]
+[ext_resource type="Texture2D" path="res://assets/tiles/winlu/generated/stamp_tree_small.png" id="10_cxim7"]
+[ext_resource type="Texture2D" path="res://assets/tiles/winlu/generated/stone_autotiles.png" id="11_thoit"]
+[ext_resource type="Texture2D" path="res://assets/tiles/winlu/generated/water_autotiles.png" id="12_x0hph"]
+[ext_resource type="Texture2D" path="res://assets/tiles/winlu/generated/cobble_autotiles.png" id="13_vacbd"]
+[ext_resource type="Texture2D" path="res://assets/tiles/winlu/generated/wall_stone_top_autotiles.png" id="14_atd34"]
+[ext_resource type="Texture2D" path="res://assets/tiles/winlu/generated/wall_stone_side_autotiles.png" id="15_10kj2"]
+[ext_resource type="Texture2D" path="res://assets/tiles/winlu/tilesets/Fantasy_Outside_A5.png" id="16_4ojv4"]
+[ext_resource type="Texture2D" path="res://assets/tiles/winlu/tilesets/Fantasy_Outside_B.png" id="17_j0vfk"]
+[ext_resource type="Texture2D" path="res://assets/tiles/winlu/tilesets/Fantasy_Outside_C.png" id="18_p4h6q"]
 
-[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_thoit"]
-texture = ExtResource("1_xox2m")
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_8lt80"]
+texture = ExtResource("1_kb4dq")
 texture_region_size = Vector2i(48, 48)
 0:0/0 = 0
 0:0/0/terrain_set = 0
@@ -349,8 +353,8 @@ texture_region_size = Vector2i(48, 48)
 7:5/0/terrain_set = 0
 7:5/0/terrain = 0
 
-[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_x0hph"]
-texture = ExtResource("2_v4ura")
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_7hfoo"]
+texture = ExtResource("2_m6yg2")
 texture_region_size = Vector2i(48, 48)
 0:0/0 = 0
 0:0/0/terrain_set = 0
@@ -683,8 +687,8 @@ texture_region_size = Vector2i(48, 48)
 7:5/0/terrain_set = 0
 7:5/0/terrain = 1
 
-[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_vacbd"]
-texture = ExtResource("3_33liy")
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_xkj14"]
+texture = ExtResource("3_47pa3")
 texture_region_size = Vector2i(48, 48)
 0:0/0 = 0
 0:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-24, -24, 24, -24, 24, 24, -24, 24)
@@ -1090,8 +1094,8 @@ texture_region_size = Vector2i(48, 48)
 14:15/0 = 0
 15:15/0 = 0
 
-[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_atd34"]
-texture = ExtResource("4_h01oo")
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_iovgj"]
+texture = ExtResource("4_k5dsl")
 texture_region_size = Vector2i(48, 48)
 0:0/0 = 0
 1:0/0 = 0
@@ -1310,8 +1314,8 @@ texture_region_size = Vector2i(48, 48)
 14:15/0 = 0
 15:15/0 = 0
 
-[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_10kj2"]
-texture = ExtResource("5_kb4dq")
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_v4s5f"]
+texture = ExtResource("5_eaky8")
 texture_region_size = Vector2i(48, 48)
 0:0/0 = 0
 1:0/0 = 0
@@ -1530,8 +1534,8 @@ texture_region_size = Vector2i(48, 48)
 14:15/0 = 0
 15:15/0 = 0
 
-[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_4ojv4"]
-texture = ExtResource("6_m6yg2")
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_sfy0l"]
+texture = ExtResource("6_dfkov")
 texture_region_size = Vector2i(48, 48)
 1:0/0 = 0
 1:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-24, -24, 24, -24, 24, 24, -24, 24)
@@ -1628,8 +1632,36 @@ texture_region_size = Vector2i(48, 48)
 7:11/0 = 0
 8:11/0 = 0
 
-[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_j0vfk"]
-texture = ExtResource("7_47pa3")
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_h1hx2"]
+texture = ExtResource("7_aq2il")
+texture_region_size = Vector2i(192, 240)
+0:0/0 = 0
+0:0/0/y_sort_origin = 112
+0:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-14, 88, 14, 88, 14, 116, -14, 116)
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_w8u7j"]
+texture = ExtResource("8_q0k2l")
+texture_region_size = Vector2i(144, 288)
+0:0/0 = 0
+0:0/0/y_sort_origin = 136
+0:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-14, 112, 14, 112, 14, 140, -14, 140)
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_c418u"]
+texture = ExtResource("9_ydkix")
+texture_region_size = Vector2i(192, 144)
+0:0/0 = 0
+0:0/0/y_sort_origin = 64
+0:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-14, 40, 14, 40, 14, 68, -14, 68)
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_mqyyi"]
+texture = ExtResource("10_cxim7")
+texture_region_size = Vector2i(144, 144)
+0:0/0 = 0
+0:0/0/y_sort_origin = 64
+0:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-14, 40, 14, 40, 14, 68, -14, 68)
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_dv4v1"]
+texture = ExtResource("11_thoit")
 texture_region_size = Vector2i(48, 48)
 0:0/0 = 0
 0:0/0/terrain_set = 0
@@ -1962,8 +1994,8 @@ texture_region_size = Vector2i(48, 48)
 7:5/0/terrain_set = 0
 7:5/0/terrain = 2
 
-[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_p4h6q"]
-texture = ExtResource("8_k5dsl")
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_6i1uj"]
+texture = ExtResource("12_x0hph")
 texture_region_size = Vector2i(48, 48)
 0:0/0 = 0
 0:0/0/terrain_set = 0
@@ -2344,8 +2376,8 @@ texture_region_size = Vector2i(48, 48)
 7:5/0/terrain = 4
 7:5/0/physics_layer_0/polygon_0/points = PackedVector2Array(-24, -24, 24, -24, 24, 24, -24, 24)
 
-[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_8lt80"]
-texture = ExtResource("9_eaky8")
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_a0qfg"]
+texture = ExtResource("13_vacbd")
 texture_region_size = Vector2i(48, 48)
 0:0/0 = 0
 0:0/0/terrain_set = 0
@@ -2678,8 +2710,8 @@ texture_region_size = Vector2i(48, 48)
 7:5/0/terrain_set = 0
 7:5/0/terrain = 3
 
-[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_7hfoo"]
-texture = ExtResource("10_dfkov")
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_4lwf5"]
+texture = ExtResource("14_atd34")
 texture_region_size = Vector2i(48, 48)
 0:0/0 = 0
 0:0/0/terrain_set = 0
@@ -3060,8 +3092,8 @@ texture_region_size = Vector2i(48, 48)
 7:5/0/terrain = 5
 7:5/0/physics_layer_0/polygon_0/points = PackedVector2Array(-24, -24, 24, -24, 24, 24, -24, 24)
 
-[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_xkj14"]
-texture = ExtResource("11_aq2il")
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_0aktx"]
+texture = ExtResource("15_10kj2")
 texture_region_size = Vector2i(48, 48)
 3:3/0 = 0
 3:3/0/terrain_set = 1
@@ -3160,8 +3192,8 @@ texture_region_size = Vector2i(48, 48)
 0:0/0/terrains_peering_bit/left_side = 0
 0:0/0/terrains_peering_bit/top_side = 0
 
-[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_iovgj"]
-texture = ExtResource("12_q0k2l")
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_4fdvg"]
+texture = ExtResource("16_4ojv4")
 texture_region_size = Vector2i(48, 48)
 0:0/0 = 0
 1:0/0 = 0
@@ -3316,8 +3348,8 @@ texture_region_size = Vector2i(48, 48)
 7:15/0 = 0
 7:15/0/physics_layer_0/polygon_0/points = PackedVector2Array(-24, -24, 24, -24, 24, 24, -24, 24)
 
-[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_v4s5f"]
-texture = ExtResource("13_ydkix")
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_fhfrk"]
+texture = ExtResource("17_j0vfk")
 texture_region_size = Vector2i(48, 48)
 1:0/0 = 0
 1:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-24, -24, 24, -24, 24, 24, -24, 24)
@@ -3734,8 +3766,8 @@ texture_region_size = Vector2i(48, 48)
 14:15/0 = 0
 15:15/0 = 0
 
-[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_sfy0l"]
-texture = ExtResource("14_cxim7")
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_t4ie4"]
+texture = ExtResource("18_p4h6q")
 texture_region_size = Vector2i(48, 48)
 0:0/0 = 0
 0:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-24, -24, 24, -24, 24, 24, -24, 24)
@@ -4183,17 +4215,21 @@ terrain_set_0/terrain_5/color = Color(0.38, 0.4, 0.44, 1)
 terrain_set_1/mode = 2
 terrain_set_1/terrain_0/name = "Wall Face"
 terrain_set_1/terrain_0/color = Color(0.33, 0.36, 0.34, 1)
-sources/0 = SubResource("TileSetAtlasSource_thoit")
-sources/1 = SubResource("TileSetAtlasSource_x0hph")
-sources/2 = SubResource("TileSetAtlasSource_j0vfk")
-sources/3 = SubResource("TileSetAtlasSource_p4h6q")
-sources/4 = SubResource("TileSetAtlasSource_8lt80")
-sources/5 = SubResource("TileSetAtlasSource_7hfoo")
-sources/6 = SubResource("TileSetAtlasSource_xkj14")
-sources/7 = SubResource("TileSetAtlasSource_iovgj")
-sources/8 = SubResource("TileSetAtlasSource_v4s5f")
-sources/9 = SubResource("TileSetAtlasSource_sfy0l")
-sources/10 = SubResource("TileSetAtlasSource_vacbd")
-sources/11 = SubResource("TileSetAtlasSource_atd34")
-sources/12 = SubResource("TileSetAtlasSource_10kj2")
-sources/13 = SubResource("TileSetAtlasSource_4ojv4")
+sources/0 = SubResource("TileSetAtlasSource_8lt80")
+sources/1 = SubResource("TileSetAtlasSource_7hfoo")
+sources/2 = SubResource("TileSetAtlasSource_dv4v1")
+sources/3 = SubResource("TileSetAtlasSource_6i1uj")
+sources/4 = SubResource("TileSetAtlasSource_a0qfg")
+sources/5 = SubResource("TileSetAtlasSource_4lwf5")
+sources/6 = SubResource("TileSetAtlasSource_0aktx")
+sources/7 = SubResource("TileSetAtlasSource_4fdvg")
+sources/8 = SubResource("TileSetAtlasSource_fhfrk")
+sources/9 = SubResource("TileSetAtlasSource_t4ie4")
+sources/10 = SubResource("TileSetAtlasSource_xkj14")
+sources/11 = SubResource("TileSetAtlasSource_iovgj")
+sources/12 = SubResource("TileSetAtlasSource_v4s5f")
+sources/13 = SubResource("TileSetAtlasSource_sfy0l")
+sources/14 = SubResource("TileSetAtlasSource_h1hx2")
+sources/15 = SubResource("TileSetAtlasSource_w8u7j")
+sources/16 = SubResource("TileSetAtlasSource_c418u")
+sources/17 = SubResource("TileSetAtlasSource_mqyyi")

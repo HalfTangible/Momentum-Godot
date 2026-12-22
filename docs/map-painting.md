@@ -37,13 +37,21 @@ Water, wall tops, wall faces, and solid props already have collision polygons, s
 
 ## Stamp props
 
+Maps do not place trees or other props automatically. Paint them yourself.
+
 1. Select **Props** or **Overhead**.
 2. Open the **Tiles** tab.
-3. Choose an atlas source:
+3. For whole trees, choose one of the stamp sources:
+   - `stamp_tree_oak.png`
+   - `stamp_tree_pine.png`
+   - `stamp_tree_round.png`
+   - `stamp_tree_small.png`
+   Each stamp is one complete tree. Click once on **Props** to place it. The trunk already has collision.
+4. For other objects, choose an atlas source:
    - **A5** for extra floors, stairs, and cliff pieces
-   - **B / C / D** for buildings, furniture, fences, signs, trees, rocks, and bushes
+   - **B / C / D** for buildings, furniture, fences, signs, rocks, and bushes
    - **Roofs / Roofs 2** for overhead roof pieces
-4. Stamp the 48×48 pieces that make up the object. Multi-tile trees and buildings are painted one tile at a time.
+5. Multi-tile buildings and D-sheet trees can still be painted one 48×48 tile at a time.
 
 Use **Overhead** for roofs so they draw above the player. Roof tiles do not add collision.
 
