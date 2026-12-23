@@ -15,6 +15,9 @@ the editor from `scenes/maps/map_template.tscn`; see `docs/map-painting.md`.
 - Choose an ability category and then an ability. The enemy takes turns
   according to the current Momentum totals.
 - Use **Return to forest** after a battle.
+- Open `scenes/debug/combat_test_room.tscn` and run it with **F6** to start a
+  Quick Test 1v1. Pick a sheet for each side, override starting values, then
+  press **Start Fight**.
 
 ## Ported gameplay
 
@@ -35,7 +38,12 @@ the editor from `scenes/maps/map_template.tscn`; see `docs/map-painting.md`.
 - A small menu-driven ability set based on the source test assets: Basic Attack,
   Combo, Firebolt, Heavy Attack, Shield, Grit, and Ward.
 - Reusable Godot `CharacterSheet` and `AbilityDefinition` resources in `data/`
-  drive the Hero and the Goblin, Wolf, and Slime starter profiles.
+  drive the Hero and the Goblin, Wolf, Slime, Assassin, and Bruiser profiles.
+- Combat cards show Skill, Motive, and the Momentum needed to Overwhelm. Hover
+  an ability to preview expected damage, Overwhelm, remaining Momentum, and
+  whether you act again, the enemy acts, or a new round begins.
+- `scenes/debug/combat_test_room.tscn` launches the real battle scene with
+  custom 1v1 starting values for tuning.
 
 The port preserves the prototype's game intent, not the Unity implementation's
 full feature set. Ability effects have been adapted to a compact playable
@@ -68,7 +76,19 @@ for later placement. The character sprite sheets are from the source
 repository's ZeggyGames top-down character pack (itch.io). Verify each pack's
 license terms before redistributing the art outside this project.
 
+## Quick Test room
+
+Open `scenes/debug/combat_test_room.tscn` in Redot or Godot and run the current
+scene with **F6**. Choose a character sheet or archetype for the player and
+enemy, including Assassin (high starting Momentum, low Motive) and Bruiser
+(lower starting Momentum, higher Motive). Override Health, Momentum, Skill,
+Motive, Shield, and Wards, then press **Start Fight**. The room launches
+`scenes/battle.tscn`, so the fight uses the live combat rules. After a test
+fight, **Rematch (Same Values)** repeats the same starting numbers and
+**Edit Values** returns to the setup screen.
+
 ## Validation
+
 
 With Redot or Godot installed, import/parse the project headlessly with:
 
@@ -92,6 +112,12 @@ Verify battle controls fit the 480×270 logical viewport with:
 
 ```text
 godot --headless --path . --script res://tests/ui_layout_checks.gd
+```
+
+Verify the Quick Test room, rematch overrides, and Overwhelm previews with:
+
+```text
+godot --headless --path . --script res://tests/combat_test_room_checks.gd
 ```
 
 Verify the shared Winlu TileSet terrains, peering bits, and map scenes with:
