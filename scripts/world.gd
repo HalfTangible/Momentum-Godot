@@ -1,60 +1,228 @@
 extends Node2D
 
 const PLAYER_SCRIPT := preload("res://scripts/player.gd")
-const GRASS_TEXTURE: Texture2D = preload("res://assets/tiles/grass_tiles.png")
-const FOREST_ATLAS: Texture2D = preload("res://assets/tiles/summer_forest_atlas.png")
+const AUTOTILE := preload("res://scripts/winlu_autotile.gd")
 const IDLE_SHEET: Texture2D = preload("res://assets/characters/idle_sheet.png")
+const WINLU_TILESET_PATH := "res://assets/tiles/winlu/winlu_exterior.tres"
 
-const WORLD_SIZE := Vector2i(960, 544)
-const TILE_SIZE := 16
-const TREE_REGIONS := [
-	Rect2(176, 48, 64, 80),
-	Rect2(176, 128, 64, 80),
-	Rect2(176, 208, 64, 80),
-]
+const GRASS_ATLAS: Texture2D = preload("res://assets/tiles/winlu/generated/grass_autotiles.png")
+const DIRT_ATLAS: Texture2D = preload("res://assets/tiles/winlu/generated/dirt_autotiles.png")
+const STONE_ATLAS: Texture2D = preload("res://assets/tiles/winlu/generated/stone_autotiles.png")
+const WATER_ATLAS: Texture2D = preload("res://assets/tiles/winlu/generated/water_autotiles.png")
+const A5_TEXTURE: Texture2D = preload("res://assets/tiles/winlu/tilesets/Fantasy_Outside_A5.png")
+const B_TEXTURE: Texture2D = preload("res://assets/tiles/winlu/tilesets/Fantasy_Outside_B.png")
+const C_TEXTURE: Texture2D = preload("res://assets/tiles/winlu/tilesets/Fantasy_Outside_C.png")
+const D_TEXTURE: Texture2D = preload("res://assets/tiles/winlu/tilesets/Fantasy_Outside_D.png")
+
+const TILE_SIZE := 48
+const MAP_SIZE := Vector2i(40, 24)
+const SOURCE_GRASS := 0
+const SOURCE_DIRT := 1
+const SOURCE_STONE := 2
+const SOURCE_WATER := 3
+const SOURCE_A5 := 7
+
+var _ground: TileMapLayer
+var _paths: TileMapLayer
+var _water: TileMapLayer
+var _detail: TileMapLayer
+var _dirt_cells: Dictionary = {}
+var _stone_cells: Dictionary = {}
+var _water_cells: Dictionary = {}
 
 
 func _ready() -> void:
-	_create_ground()
+	y_sort_enabled = true
+	_bind_or_create_layers()
+	if _map_needs_paint():
+		_paint_terrain()
 	_create_boundaries()
-	_create_trees()
 	_create_encounters()
 	_create_player()
 	_create_hud()
 
 
-func _create_ground() -> void:
-	var layer := TileMapLayer.new()
+func world_pixel_size() -> Vector2:
+	return Vector2(MAP_SIZE.x * TILE_SIZE, MAP_SIZE.y * TILE_SIZE)
+
+
+func _bind_or_create_layers() -> void:
+	_ground = get_node_or_null("Ground") as TileMapLayer
+	_paths = get_node_or_null("Paths") as TileMapLayer
+	_water = get_node_or_null("Water") as TileMapLayer
+	_detail = get_node_or_null("Detail") as TileMapLayer
+	if _ground != null and _paths != null and _water != null and _detail != null:
+		return
+	_create_tileset_layers()
+
+
+func _map_needs_paint() -> bool:
+	return _ground.get_used_cells().is_empty()
+
+
+func _create_tileset_layers() -> void:
+	var tile_set: TileSet = load(WINLU_TILESET_PATH)
+	if tile_set == null:
+		tile_set = _build_fallback_tileset()
+
+	_ground = _make_layer("Ground", tile_set, 0)
+	_paths = _make_layer("Paths", tile_set, 1)
+	_water = _make_layer("Water", tile_set, 2)
+	_detail = _make_layer("Detail", tile_set, 3)
+
+
+func _build_fallback_tileset() -> TileSet:
 	var tile_set := TileSet.new()
 	tile_set.tile_size = Vector2i(TILE_SIZE, TILE_SIZE)
+	tile_set.add_physics_layer()
+	tile_set.set_physics_layer_collision_layer(0, 1)
+	tile_set.set_physics_layer_collision_mask(0, 1)
+	_add_atlas_source(tile_set, SOURCE_GRASS, GRASS_ATLAS, 8, 6, false)
+	_add_atlas_source(tile_set, SOURCE_DIRT, DIRT_ATLAS, 8, 6, false)
+	_add_atlas_source(tile_set, SOURCE_STONE, STONE_ATLAS, 8, 6, false)
+	_add_atlas_source(tile_set, SOURCE_WATER, WATER_ATLAS, 8, 6, true)
+	_add_atlas_source(tile_set, 4, A5_TEXTURE, 8, 16, false)
+	_add_atlas_source(tile_set, 5, B_TEXTURE, 16, 16, false)
+	_add_atlas_source(tile_set, 6, C_TEXTURE, 16, 16, false)
+	_add_atlas_source(tile_set, 7, D_TEXTURE, 16, 16, false)
+	return tile_set
 
+
+func _add_atlas_source(
+		tile_set: TileSet,
+		source_id: int,
+		texture: Texture2D,
+		columns: int,
+		rows: int,
+		solid: bool
+	) -> void:
 	var atlas := TileSetAtlasSource.new()
-	atlas.texture = GRASS_TEXTURE
+	atlas.texture = texture
 	atlas.texture_region_size = Vector2i(TILE_SIZE, TILE_SIZE)
-	for y in range(4):
-		for x in range(4):
+	for y in range(rows):
+		for x in range(columns):
 			atlas.create_tile(Vector2i(x, y))
-	tile_set.add_source(atlas, 0)
+	tile_set.add_source(atlas, source_id)
+	if solid:
+		for y in range(rows):
+			for x in range(columns):
+				var tile_data := atlas.get_tile_data(Vector2i(x, y), 0)
+				tile_data.add_collision_polygon(0)
+				tile_data.set_collision_polygon_points(0, 0, PackedVector2Array([
+					Vector2(-24, -24),
+					Vector2(24, -24),
+					Vector2(24, 24),
+					Vector2(-24, 24),
+				]))
+
+
+func _make_layer(layer_name: String, tile_set: TileSet, z: int) -> TileMapLayer:
+	var existing := get_node_or_null(layer_name) as TileMapLayer
+	if existing != null:
+		return existing
+	var layer := TileMapLayer.new()
+	layer.name = layer_name
 	layer.tile_set = tile_set
 	layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	layer.collision_enabled = true
+	layer.z_index = z
 	add_child(layer)
+	return layer
 
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 2026
-	for y in range(WORLD_SIZE.y / TILE_SIZE):
-		for x in range(WORLD_SIZE.x / TILE_SIZE):
-			var atlas_coords := Vector2i(rng.randi_range(0, 3), rng.randi_range(0, 3))
-			layer.set_cell(Vector2i(x, y), 0, atlas_coords)
+
+func _paint_terrain() -> void:
+	_dirt_cells = _build_dirt_cells()
+	_stone_cells = _build_stone_cells()
+	_water_cells = _build_water_cells()
+
+	var grass_fill := AUTOTILE.atlas_coords_for_shape(0)
+	for y in range(MAP_SIZE.y):
+		for x in range(MAP_SIZE.x):
+			_ground.set_cell(Vector2i(x, y), SOURCE_GRASS, grass_fill)
+
+	_paint_autotile_layer(_paths, SOURCE_DIRT, _dirt_cells)
+	_paint_autotile_layer(_paths, SOURCE_STONE, _stone_cells)
+	_paint_autotile_layer(_water, SOURCE_WATER, _water_cells)
+
+	var accents := [
+		Vector2i(4, 4), Vector2i(11, 3), Vector2i(18, 5), Vector2i(7, 15),
+		Vector2i(22, 18), Vector2i(33, 19), Vector2i(15, 20), Vector2i(27, 11),
+	]
+	for cell in accents:
+		if _is_open_ground(cell):
+			_detail.set_cell(cell, SOURCE_A5, Vector2i(4, 9))
+
+
+func _paint_autotile_layer(layer: TileMapLayer, source_id: int, cells: Dictionary) -> void:
+	for cell in cells.keys():
+		var coords: Vector2i = cell
+		var shape: int = AUTOTILE.shape_from_neighbors(
+			cells.has(coords + Vector2i(0, -1)),
+			cells.has(coords + Vector2i(1, 0)),
+			cells.has(coords + Vector2i(0, 1)),
+			cells.has(coords + Vector2i(-1, 0)),
+			cells.has(coords + Vector2i(-1, -1)),
+			cells.has(coords + Vector2i(1, -1)),
+			cells.has(coords + Vector2i(1, 1)),
+			cells.has(coords + Vector2i(-1, 1))
+		)
+		layer.set_cell(coords, source_id, AUTOTILE.atlas_coords_for_shape(shape))
+
+
+func _build_dirt_cells() -> Dictionary:
+	var cells := {}
+	_fill_rect(cells, 5, 10, 3, 2)
+	_fill_rect(cells, 8, 10, 10, 2)
+	_fill_rect(cells, 16, 6, 2, 6)
+	_fill_rect(cells, 16, 4, 8, 2)
+	_fill_rect(cells, 22, 6, 2, 8)
+	_fill_rect(cells, 10, 12, 2, 6)
+	_fill_rect(cells, 10, 16, 10, 2)
+	_fill_rect(cells, 18, 16, 2, 4)
+	_fill_rect(cells, 24, 12, 8, 2)
+	_fill_rect(cells, 30, 8, 2, 6)
+	return cells
+
+
+func _build_stone_cells() -> Dictionary:
+	var cells := {}
+	_fill_rect(cells, 26, 17, 5, 4)
+	return cells
+
+
+func _build_water_cells() -> Dictionary:
+	var cells := {}
+	_fill_rect(cells, 32, 4, 5, 3)
+	_fill_rect(cells, 31, 6, 7, 5)
+	_fill_rect(cells, 33, 11, 4, 3)
+	_fill_rect(cells, 34, 18, 4, 3)
+	return cells
+
+
+func _fill_rect(cells: Dictionary, x: int, y: int, width: int, height: int) -> void:
+	for yy in range(y, y + height):
+		for xx in range(x, x + width):
+			cells[Vector2i(xx, yy)] = true
+
+
+func _is_open_ground(cell: Vector2i) -> bool:
+	return not _dirt_cells.has(cell) and not _stone_cells.has(cell) and not _water_cells.has(cell)
 
 
 func _create_boundaries() -> void:
-	_add_wall(Vector2(WORLD_SIZE.x * 0.5, -8), Vector2(WORLD_SIZE.x, 16))
-	_add_wall(Vector2(WORLD_SIZE.x * 0.5, WORLD_SIZE.y + 8), Vector2(WORLD_SIZE.x, 16))
-	_add_wall(Vector2(-8, WORLD_SIZE.y * 0.5), Vector2(16, WORLD_SIZE.y))
-	_add_wall(Vector2(WORLD_SIZE.x + 8, WORLD_SIZE.y * 0.5), Vector2(16, WORLD_SIZE.y))
+	if get_node_or_null("MapBounds") != null:
+		return
+	var bounds := Node2D.new()
+	bounds.name = "MapBounds"
+	add_child(bounds)
+	var size := world_pixel_size()
+	_add_wall(bounds, Vector2(size.x * 0.5, -12), Vector2(size.x, 24))
+	_add_wall(bounds, Vector2(size.x * 0.5, size.y + 12), Vector2(size.x, 24))
+	_add_wall(bounds, Vector2(-12, size.y * 0.5), Vector2(24, size.y))
+	_add_wall(bounds, Vector2(size.x + 12, size.y * 0.5), Vector2(24, size.y))
 
 
-func _add_wall(center: Vector2, size: Vector2) -> void:
+func _add_wall(parent: Node2D, center: Vector2, size: Vector2) -> void:
 	var body := StaticBody2D.new()
 	body.position = center
 	var collision := CollisionShape2D.new()
@@ -62,46 +230,17 @@ func _add_wall(center: Vector2, size: Vector2) -> void:
 	shape.size = size
 	collision.shape = shape
 	body.add_child(collision)
-	add_child(body)
-
-
-func _create_trees() -> void:
-	var tree_positions := [
-		Vector2(270, 80), Vector2(395, 180), Vector2(530, 90),
-		Vector2(700, 160), Vector2(860, 80), Vector2(900, 390),
-		Vector2(160, 360), Vector2(400, 440), Vector2(610, 450),
-		Vector2(780, 360), Vector2(320, 290), Vector2(80, 470),
-	]
-	for index in range(tree_positions.size()):
-		_add_tree(tree_positions[index], index % TREE_REGIONS.size())
-
-
-func _add_tree(base_position: Vector2, variant: int) -> void:
-	var body := StaticBody2D.new()
-	body.position = base_position
-	body.z_index = 1
-
-	var sprite := Sprite2D.new()
-	sprite.texture = FOREST_ATLAS
-	sprite.region_enabled = true
-	sprite.region_rect = TREE_REGIONS[variant]
-	sprite.position = Vector2(0, -40)
-	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	body.add_child(sprite)
-
-	var collision := CollisionShape2D.new()
-	var shape := CircleShape2D.new()
-	shape.radius = 9.0
-	collision.shape = shape
-	collision.position = Vector2(0, -7)
-	body.add_child(collision)
-	add_child(body)
+	parent.add_child(body)
 
 
 func _create_encounters() -> void:
-	_add_encounter("forest_edge", Vector2(320, 170), Color(1.0, 0.78, 0.54))
-	_add_encounter("creek_path", Vector2(690, 300), Color(0.76, 0.9, 0.55))
-	_add_encounter("old_grove", Vector2(820, 160), Color(0.9, 0.72, 0.72))
+	_add_encounter("forest_edge", _tile_center(Vector2i(9, 11)), Color(1.0, 0.78, 0.54))
+	_add_encounter("creek_path", _tile_center(Vector2i(30, 9)), Color(0.76, 0.9, 0.55))
+	_add_encounter("old_grove", _tile_center(Vector2i(28, 18)), Color(0.9, 0.72, 0.72))
+
+
+func _tile_center(cell: Vector2i) -> Vector2:
+	return Vector2(cell.x * TILE_SIZE + TILE_SIZE * 0.5, cell.y * TILE_SIZE + TILE_SIZE * 0.5)
 
 
 func _add_encounter(encounter_id: String, position: Vector2, tint: Color) -> void:
@@ -112,10 +251,11 @@ func _add_encounter(encounter_id: String, position: Vector2, tint: Color) -> voi
 	area.position = position
 	area.collision_layer = 0
 	area.collision_mask = 1
+	area.z_index = 5
 
 	var collision := CollisionShape2D.new()
 	var shape := CircleShape2D.new()
-	shape.radius = 13.0
+	shape.radius = 28.0
 	collision.shape = shape
 	area.add_child(collision)
 
@@ -123,17 +263,17 @@ func _add_encounter(encounter_id: String, position: Vector2, tint: Color) -> voi
 	sprite.texture = IDLE_SHEET
 	sprite.region_enabled = true
 	sprite.region_rect = Rect2(0, 0, 64, 64)
-	sprite.scale = Vector2(0.75, 0.75)
+	sprite.scale = Vector2(2.25, 2.25)
 	sprite.modulate = tint
-	sprite.position = Vector2(0, -7)
+	sprite.position = Vector2(0, -18)
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	area.add_child(sprite)
 
 	var marker := Label.new()
 	marker.text = "!"
-	marker.position = Vector2(7, -25)
+	marker.position = Vector2(16, -62)
 	marker.add_theme_color_override("font_color", Color(1.0, 0.9, 0.57))
-	marker.add_theme_font_size_override("font_size", 16)
+	marker.add_theme_font_size_override("font_size", 22)
 	area.add_child(marker)
 
 	area.body_entered.connect(_on_encounter_body_entered.bind(encounter_id))
@@ -149,11 +289,13 @@ func _on_encounter_body_entered(body: Node2D, encounter_id: String) -> void:
 
 
 func _create_player() -> void:
+	if get_node_or_null("Player") != null:
+		return
 	var player := CharacterBody2D.new()
 	player.name = "Player"
 	player.set_script(PLAYER_SCRIPT)
-	player.position = GameState.return_position if GameState.has_return_position else Vector2(140, 160)
-	player.z_index = 2
+	player.position = GameState.return_position if GameState.has_return_position else _tile_center(Vector2i(6, 11))
+	player.z_index = 6
 	add_child(player)
 	GameState.has_return_position = false
 
