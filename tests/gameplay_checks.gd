@@ -93,6 +93,9 @@ func _run_checks() -> void:
 	if not _expect(battle.enemy["momentum"] == 16,
 			"Round refresh should add each fighter's clamped Motive once both sides can recover."):
 		return
+	if not _expect(battle._refresh_round_if_needed(battle.player, battle.enemy) == false,
+			"A refresh should not report a new round when both fighters already have Momentum."):
+		return
 	battle.player["motive"] = 10
 	battle.enemy["motive"] = 10
 

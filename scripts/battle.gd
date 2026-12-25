@@ -521,6 +521,8 @@ func _refresh_round_if_needed(sim_player: Dictionary, sim_enemy: Dictionary) -> 
 
 	_normalize_combatant_motive(sim_player)
 	_normalize_combatant_motive(sim_enemy)
+	var player_before := int(sim_player["momentum"])
+	var enemy_before := int(sim_enemy["momentum"])
 	var safety := 0
 	while (int(sim_player["momentum"]) <= 0 or int(sim_enemy["momentum"]) <= 0) \
 			and safety < 64:
@@ -529,7 +531,7 @@ func _refresh_round_if_needed(sim_player: Dictionary, sim_enemy: Dictionary) -> 
 		safety += 1
 	sim_player["grit"] = 0
 	sim_enemy["grit"] = 0
-	return true
+	return int(sim_player["momentum"]) != player_before or int(sim_enemy["momentum"]) != enemy_before
 
 
 func _check_battle_end() -> bool:
