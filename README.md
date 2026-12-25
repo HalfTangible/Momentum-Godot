@@ -42,6 +42,9 @@ the editor from `scenes/maps/map_template.tscn`; see `docs/map-painting.md`.
 - Combat cards show Skill, Motive, and the Momentum needed to Overwhelm. Hover
   an ability to preview expected damage, Overwhelm, remaining Momentum, and
   whether you act again, the enemy acts, or a new round begins.
+- Hits flash the struck combatant and spawn floating damage numbers. Overwhelm
+  hits use larger red numbers, a heavier flash, and a short jolt. Combo hits
+  stagger so each number stays readable. Wards pop a **WARD** label.
 - `scenes/debug/combat_test_room.tscn` launches the real battle scene with
   custom 1v1 starting values for tuning.
 

@@ -187,12 +187,108 @@ func _run_checks() -> void:
 			"Firebolt preview should pay the cast cost immediately."):
 		return
 
+	if not _expect(battle.get_node_or_null("HitFeedback") != null,
+			"Battle should create a HitFeedback layer for floating damage numbers."):
+		return
+	battle.hit_feedback_events.clear()
+	battle.player["momentum"] = 10
+	battle.enemy["momentum"] = 10
+	battle.enemy["health"] = 100
+	battle.enemy["wards"] = 0
+	battle.enemy["shield"] = 0
+	battle._execute_ability(battle.player, battle.enemy, basic)
+	await process_frame
+	var regular_numbers := _damage_numbers(battle)
+	if not _expect(regular_numbers.size() == 1, "A regular hit should spawn one floating damage number."):
+		return
+	if not _expect(str(regular_numbers[0].text) == "9" and not bool(regular_numbers[0].get_meta("overwhelming")),
+			"A regular hit should spawn a standard damage number."):
+		return
+	var regular_font_size := regular_numbers[0].get_theme_font_size("font_size")
+	if not _expect(battle.hit_feedback_events.size() == 1
+			and str(battle.hit_feedback_events[0]["flash"]) == "regular",
+			"A regular hit should trigger a single hit flash."):
+		return
+
+	battle.hit_feedback_events.clear()
+	_clear_damage_numbers(battle)
+	battle.player["momentum"] = 20
+	battle.enemy["momentum"] = 10
+	battle.enemy["health"] = 100
+	battle._execute_ability(battle.player, battle.enemy, heavy)
+	await process_frame
+	var overwhelm_numbers := _damage_numbers(battle)
+	if not _expect(overwhelm_numbers.size() == 1, "An Overwhelming hit should spawn one floating damage number."):
+		return
+	if not _expect(str(overwhelm_numbers[0].text) == "34" and bool(overwhelm_numbers[0].get_meta("overwhelming")),
+			"An Overwhelming hit should spawn a distinct doubled damage number."):
+		return
+	if not _expect(overwhelm_numbers[0].get_theme_font_size("font_size") > regular_font_size,
+			"Overwhelming damage numbers should be larger than regular hits."):
+		return
+	if not _expect(battle.hit_feedback_events.size() == 1
+			and str(battle.hit_feedback_events[0]["flash"]) == "overwhelm",
+			"An Overwhelming hit should trigger the heavier hit flash."):
+		return
+
+	battle.hit_feedback_events.clear()
+	_clear_damage_numbers(battle)
+	battle.player["momentum"] = 26
+	battle.enemy["momentum"] = 20
+	battle.enemy["health"] = 100
+	battle.enemy["wards"] = 1
+	battle._execute_ability(battle.player, battle.enemy, combo)
+	await process_frame
+	var combo_numbers := _damage_numbers(battle)
+	if not _expect(combo_numbers.size() == 3, "Combo should spawn a floating number for each hit."):
+		return
+	if not _expect(str(combo_numbers[0].text) == "WARD",
+			"A warded hit should spawn a WARD popup instead of damage."):
+		return
+	if not _expect(combo_numbers[0].position != combo_numbers[1].position
+			and combo_numbers[1].position != combo_numbers[2].position,
+			"Multi-hit damage numbers should be staggered so they do not overlap."):
+		return
+
+	battle.hit_feedback_events.clear()
+	_clear_damage_numbers(battle)
+	battle.enemy["wards"] = 0
+	battle.enemy["shield"] = 12
+	battle.enemy["health"] = 100
+	battle.player["momentum"] = 10
+	battle.enemy["momentum"] = 10
+	battle._execute_ability(battle.player, battle.enemy, basic)
+	await process_frame
+	var shielded_numbers := _damage_numbers(battle)
+	if not _expect(shielded_numbers.size() == 1 and str(shielded_numbers[0].text) == "0",
+			"A fully shielded hit should spawn a clean 0 popup."):
+		return
+
 	for child in root.get_children():
 		if child.name != "GameState":
 			child.queue_free()
 	await process_frame
 	print("Combat test room checks passed.")
 	quit()
+
+
+func _damage_numbers(battle: Node) -> Array[Label]:
+	var numbers: Array[Label] = []
+	var layer := battle.get_node_or_null("HitFeedback")
+	if layer == null:
+		return numbers
+	for child in layer.get_children():
+		if child is Label and child.has_meta("damage_number"):
+			numbers.append(child)
+	return numbers
+
+
+func _clear_damage_numbers(battle: Node) -> void:
+	var layer := battle.get_node_or_null("HitFeedback")
+	if layer == null:
+		return
+	for child in layer.get_children():
+		child.free()
 
 
 func _expect(condition: bool, message: String) -> bool:

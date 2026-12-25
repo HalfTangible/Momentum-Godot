@@ -22,14 +22,24 @@ var player_status_label: Label
 var enemy_status_label: Label
 var player_overwhelm_label: Label
 var enemy_overwhelm_label: Label
+var player_card: PanelContainer
+var enemy_card: PanelContainer
+var player_portrait: TextureRect
+var enemy_portrait: TextureRect
+var player_portrait_modulate := Color.WHITE
+var enemy_portrait_modulate := Color(1.0, 0.72, 0.68)
+var hit_feedback_layer: Control
+var hit_flash_tweens: Dictionary = {}
 var turn_label: Label
 var log_label: RichTextLabel
 var preview_label: Label
 var command_row: HFlowContainer
 var log_lines: Array[String] = []
+var hit_feedback_events: Array[Dictionary] = []
 var player_turn := false
 var battle_over := false
 var combat_log_enabled := true
+var hit_feedback_enabled := true
 
 
 func _ready() -> void:
@@ -49,11 +59,15 @@ func _load_combatants() -> void:
 	if GameState.has_combat_test_setup():
 		player = _combatant_from_setup(GameState.combat_test_player_setup, HERO_SHEET)
 		enemy = _combatant_from_setup(GameState.combat_test_enemy_setup, ENEMY_SHEETS["goblin"])
+		player["side"] = "player"
+		enemy["side"] = "enemy"
 		return
 	var enemy_key := str(GameState.current_enemy_name).to_lower()
 	var enemy_sheet: CharacterSheet = ENEMY_SHEETS.get(enemy_key, ENEMY_SHEETS["goblin"])
 	player = HERO_SHEET.create_runtime_combatant()
 	enemy = enemy_sheet.create_runtime_combatant()
+	player["side"] = "player"
+	enemy["side"] = "enemy"
 
 
 func _combatant_from_setup(setup: Dictionary, fallback_sheet: CharacterSheet) -> Dictionary:
@@ -157,6 +171,13 @@ func _build_ui() -> void:
 	command_panel.add_child(command_row)
 	_show_categories()
 
+	hit_feedback_layer = Control.new()
+	hit_feedback_layer.name = "HitFeedback"
+	hit_feedback_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hit_feedback_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hit_feedback_layer.z_index = 20
+	add_child(hit_feedback_layer)
+
 
 func _make_combatant_card(combatant: Dictionary, is_player: bool) -> PanelContainer:
 	var card := PanelContainer.new()
@@ -181,7 +202,7 @@ func _make_combatant_card(combatant: Dictionary, is_player: bool) -> PanelContai
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	if not is_player:
-		portrait.modulate = Color(1.0, 0.72, 0.68)
+		portrait.modulate = enemy_portrait_modulate
 	row.add_child(portrait)
 
 	var stats := VBoxContainer.new()
@@ -216,11 +237,15 @@ func _make_combatant_card(combatant: Dictionary, is_player: bool) -> PanelContai
 	stats.add_child(status_label)
 
 	if is_player:
+		player_card = card
+		player_portrait = portrait
 		player_health_bar = health_bar
 		player_health_label = health_label
 		player_status_label = status_label
 		player_overwhelm_label = overwhelm_label
 	else:
+		enemy_card = card
+		enemy_portrait = portrait
 		enemy_health_bar = health_bar
 		enemy_health_label = health_label
 		enemy_status_label = status_label
@@ -420,7 +445,17 @@ func _execute_ability(
 			if overwhelming:
 				_add_log("Overwhelming! " + user["name"] + "'s hit breaks through.")
 			var damage := ability.damage * (2 if overwhelming else 1)
+			var wards_before := int(target["wards"])
+			var health_before := int(target["health"])
 			_apply_damage(target, damage)
+			_play_hit_feedback(
+				target,
+				hit,
+				overwhelming,
+				damage,
+				health_before - int(target["health"]),
+				wards_before > 0
+			)
 			_add_log(user["name"] + " hits with " + ability.ability_name + " for "
 				+ str(damage) + " damage.")
 			if pay_momentum and ability.momentum_cost_per_hit:
@@ -587,7 +622,9 @@ func preview_player_ability(ability: AbilityDefinition) -> Dictionary:
 	}
 
 	var previous_log := combat_log_enabled
+	var previous_feedback := hit_feedback_enabled
 	combat_log_enabled = false
+	hit_feedback_enabled = false
 	if ability.delivery == AbilityDefinition.Delivery.DELAYED:
 		preview["cast_only"] = true
 		preview["cast_momentum"] = int(sim_player["momentum"])
@@ -606,6 +643,7 @@ func preview_player_ability(ability: AbilityDefinition) -> Dictionary:
 			if ability.category == AbilityDefinition.Category.OFFENSIVE else sim_player
 		_simulate_execute_ability(sim_player, live_target, ability, preview)
 	combat_log_enabled = previous_log
+	hit_feedback_enabled = previous_feedback
 
 	var round_reset := _simulate_finish_action(sim_player, sim_enemy)
 	preview["player_momentum_after"] = int(sim_player["momentum"])
@@ -749,6 +787,162 @@ func _clone_combatant(combatant: Dictionary) -> Dictionary:
 	clone["abilities"] = combatant["abilities"]
 	clone["pending_spells"] = combatant["pending_spells"].duplicate(true)
 	return clone
+
+
+func _play_hit_feedback(
+	target: Dictionary,
+	hit_index: int,
+	overwhelming: bool,
+	incoming_damage: int,
+	hp_lost: int,
+	warded: bool
+) -> void:
+	if not hit_feedback_enabled or hit_feedback_layer == null or not is_inside_tree():
+		return
+
+	var popup_text := str(hp_lost)
+	if warded:
+		popup_text = "WARD"
+	elif hp_lost <= 0:
+		popup_text = "0"
+
+	var event := {
+		"target_side": str(target.get("side", "")),
+		"text": popup_text,
+		"overwhelming": overwhelming,
+		"hit_index": hit_index,
+		"incoming_damage": incoming_damage,
+		"hp_lost": hp_lost,
+		"warded": warded,
+		"flash": "overwhelm" if overwhelming else "regular",
+	}
+	hit_feedback_events.append(event)
+	_spawn_floating_damage(target, popup_text, overwhelming, hit_index, warded)
+	_flash_target(target, overwhelming)
+
+
+func _spawn_floating_damage(
+	target: Dictionary,
+	popup_text: String,
+	overwhelming: bool,
+	hit_index: int,
+	warded: bool
+) -> void:
+	var label := Label.new()
+	label.name = "DamageNumber"
+	label.text = popup_text
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.set_meta("damage_number", true)
+	label.set_meta("overwhelming", overwhelming)
+	label.set_meta("hit_index", hit_index)
+	label.set_meta("warded", warded)
+	var font_size := 20 if overwhelming else 12
+	if warded:
+		font_size = 11 if not overwhelming else 14
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_constant_override("outline_size", 6 if overwhelming else 3)
+	label.add_theme_color_override("font_outline_color", Color(0.05, 0.04, 0.04, 0.95))
+	if warded:
+		label.add_theme_color_override("font_color", Color(0.72, 0.86, 1.0))
+	elif overwhelming:
+		label.add_theme_color_override("font_color", Color(1.0, 0.28, 0.24))
+	else:
+		label.add_theme_color_override("font_color", Color(0.96, 0.97, 0.94))
+	hit_feedback_layer.add_child(label)
+
+	var anchor := _hit_feedback_anchor(target)
+	var stagger := Vector2(float(hit_index) * 28.0 - 16.0, float(hit_index) * -8.0)
+	label.reset_size()
+	label.position = anchor + stagger - label.size * 0.5
+	label.pivot_offset = label.size * 0.5
+	if overwhelming:
+		label.scale = Vector2(0.35, 0.35)
+
+	var tween := create_tween()
+	tween.set_parallel(true)
+	if overwhelming:
+		tween.tween_property(label, "scale", Vector2(1.28, 1.28), 0.08) \
+			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tween.chain().tween_property(label, "scale", Vector2.ONE, 0.1)
+	tween.tween_property(label, "position:y", label.position.y - (16.0 if overwhelming else 12.0), 0.7) \
+		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tween.tween_property(label, "modulate:a", 0.0, 0.55).set_delay(0.2)
+	tween.chain().tween_callback(label.queue_free)
+
+
+func _flash_target(target: Dictionary, overwhelming: bool) -> void:
+	var portrait := _portrait_for_target(target)
+	var card := _card_for_target(target)
+	if portrait == null or card == null:
+		return
+
+	var key := str(target.get("side", "unknown"))
+	if hit_flash_tweens.has(key) and hit_flash_tweens[key] is Tween:
+		var previous: Tween = hit_flash_tweens[key]
+		if previous.is_valid():
+			previous.kill()
+	_restore_target_visuals(target)
+
+	var flash_color := Color(1.0, 0.42, 0.38) if overwhelming else Color(1.0, 1.0, 1.0)
+	var tween := create_tween()
+	hit_flash_tweens[key] = tween
+	if overwhelming:
+		for flash_i in range(3):
+			tween.tween_property(portrait, "modulate", flash_color, 0.04)
+			tween.parallel().tween_property(card, "modulate", Color(1.0, 0.78, 0.74), 0.04)
+			tween.tween_property(portrait, "modulate", _base_portrait_modulate(target), 0.04)
+			tween.parallel().tween_property(card, "modulate", Color.WHITE, 0.04)
+		tween.parallel().tween_method(
+			_shake_portrait.bind(portrait),
+			0.0,
+			1.0,
+			0.22
+		)
+	else:
+		tween.tween_property(portrait, "modulate", flash_color, 0.05)
+		tween.parallel().tween_property(card, "modulate", Color(1.0, 0.95, 0.92), 0.05)
+		tween.tween_property(portrait, "modulate", _base_portrait_modulate(target), 0.08)
+		tween.parallel().tween_property(card, "modulate", Color.WHITE, 0.08)
+	tween.tween_callback(_restore_target_visuals.bind(target))
+
+
+func _shake_portrait(progress: float, portrait: TextureRect) -> void:
+	if portrait == null:
+		return
+	var strength := 3.0 * (1.0 - progress)
+	portrait.position = Vector2(sin(progress * TAU * 3.0) * strength, 0.0)
+
+
+func _restore_target_visuals(target: Dictionary) -> void:
+	var portrait := _portrait_for_target(target)
+	var card := _card_for_target(target)
+	if portrait != null:
+		portrait.modulate = _base_portrait_modulate(target)
+		portrait.position = Vector2.ZERO
+	if card != null:
+		card.modulate = Color.WHITE
+
+
+func _hit_feedback_anchor(target: Dictionary) -> Vector2:
+	var card := _card_for_target(target)
+	if card == null:
+		return Vector2(240, 60)
+	var rect := card.get_global_rect()
+	var local_origin := hit_feedback_layer.get_global_transform().affine_inverse() * rect.position
+	return local_origin + Vector2(rect.size.x * 0.5, rect.size.y * 0.38)
+
+
+func _card_for_target(target: Dictionary) -> PanelContainer:
+	return player_card if str(target.get("side", "")) == "player" else enemy_card
+
+
+func _portrait_for_target(target: Dictionary) -> TextureRect:
+	return player_portrait if str(target.get("side", "")) == "player" else enemy_portrait
+
+
+func _base_portrait_modulate(target: Dictionary) -> Color:
+	return player_portrait_modulate if str(target.get("side", "")) == "player" else enemy_portrait_modulate
 
 
 func _set_preview_text(text: String) -> void:
