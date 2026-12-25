@@ -207,7 +207,8 @@ func _apply_setup(fields: Dictionary, setup: Dictionary) -> void:
 	fields["health"].value = int(setup.get("health", setup.get("max_health", 100)))
 	fields["momentum"].value = int(setup.get("momentum", 10))
 	fields["skill"].value = int(setup.get("skill", 3))
-	fields["motive"].value = maxi(1, int(setup.get("motive", 10)))
+	var sheet: CharacterSheet = load(_preset_by_id(preset_id)["path"])
+	fields["motive"].value = maxi(1, int(setup.get("motive", sheet.motive)))
 	fields["shield"].value = int(setup.get("shield", 0))
 	fields["wards"].value = int(setup.get("wards", 0))
 	applying_preset = false

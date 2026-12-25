@@ -81,6 +81,12 @@ func _run_checks() -> void:
 	if not _expect(game_state.apply_combatant_setup(_combatant("Clamp", 10), negative_setup)["motive"] == 1,
 			"A negative Motive override should clamp to 1."):
 		return
+	var assassin_sheet: CharacterSheet = load("res://data/characters/assassin.tres")
+	var partial_setup := {"sheet_path": "res://data/characters/assassin.tres"}
+	if not _expect(game_state.apply_combatant_setup(
+			assassin_sheet.create_runtime_combatant(), partial_setup)["motive"] == assassin_sheet.motive,
+			"A setup that omits Motive should keep the selected sheet's Motive."):
+		return
 
 	battle.player["motive"] = 0
 	battle.player["momentum"] = 0

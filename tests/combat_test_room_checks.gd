@@ -240,6 +240,22 @@ func _run_checks() -> void:
 	if not _expect(int(battle.player["motive"]) == 1,
 			"Combat setup should clamp a negative Motive override to 1."):
 		return
+	var partial_player := {
+		"preset": "assassin",
+		"sheet_path": "res://data/characters/assassin.tres",
+		"name": "Assassin",
+	}
+	game_state.begin_combat_test(partial_player, enemy_setup)
+	await process_frame
+	await process_frame
+	battle = current_scene
+	if not _expect(int(battle.player["motive"]) == 4,
+			"A partial Quick Test setup should keep the Assassin sheet Motive."):
+		return
+	if not _expect(int(game_state.combat_test_player_setup.get("motive", 4)) == 4
+			and not game_state.combat_test_player_setup.has("motive"),
+			"A partial setup should not store a substituted Motive of 1."):
+		return
 	battle.player["motive"] = 0
 	battle.player["momentum"] = 0
 	battle.enemy["motive"] = 10

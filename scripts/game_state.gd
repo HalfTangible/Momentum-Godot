@@ -96,5 +96,6 @@ func clamp_motive(value: int) -> int:
 
 func _normalize_setup(setup: Dictionary) -> Dictionary:
 	var normalized := setup.duplicate(true)
-	normalized["motive"] = clamp_motive(int(normalized.get("motive", 1)))
+	if normalized.has("motive"):
+		normalized["motive"] = clamp_motive(int(normalized["motive"]))
 	return normalized
