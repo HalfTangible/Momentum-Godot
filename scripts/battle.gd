@@ -61,6 +61,8 @@ func _load_combatants() -> void:
 		enemy = _combatant_from_setup(GameState.combat_test_enemy_setup, ENEMY_SHEETS["goblin"])
 		player["side"] = "player"
 		enemy["side"] = "enemy"
+		_normalize_combatant_motive(player)
+		_normalize_combatant_motive(enemy)
 		return
 	var enemy_key := str(GameState.current_enemy_name).to_lower()
 	var enemy_sheet: CharacterSheet = ENEMY_SHEETS.get(enemy_key, ENEMY_SHEETS["goblin"])
@@ -68,6 +70,8 @@ func _load_combatants() -> void:
 	enemy = enemy_sheet.create_runtime_combatant()
 	player["side"] = "player"
 	enemy["side"] = "enemy"
+	_normalize_combatant_motive(player)
+	_normalize_combatant_motive(enemy)
 
 
 func _combatant_from_setup(setup: Dictionary, fallback_sheet: CharacterSheet) -> Dictionary:
@@ -78,7 +82,9 @@ func _combatant_from_setup(setup: Dictionary, fallback_sheet: CharacterSheet) ->
 		if loaded is CharacterSheet:
 			sheet = loaded
 	var combatant := sheet.create_runtime_combatant()
-	return GameState.apply_combatant_setup(combatant, setup)
+	combatant = GameState.apply_combatant_setup(combatant, setup)
+	_normalize_combatant_motive(combatant)
+	return combatant
 
 
 func _build_ui() -> void:
@@ -513,13 +519,11 @@ func _refresh_round_if_needed(sim_player: Dictionary, sim_enemy: Dictionary) -> 
 	if int(sim_player["momentum"]) > 0 and int(sim_enemy["momentum"]) > 0:
 		return false
 
+	_normalize_combatant_motive(sim_player)
+	_normalize_combatant_motive(sim_enemy)
 	var safety := 0
 	while (int(sim_player["momentum"]) <= 0 or int(sim_enemy["momentum"]) <= 0) \
 			and safety < 64:
-		var player_can_recover := int(sim_player["momentum"]) <= 0 and int(sim_player["motive"]) > 0
-		var enemy_can_recover := int(sim_enemy["momentum"]) <= 0 and int(sim_enemy["motive"]) > 0
-		if not player_can_recover and not enemy_can_recover:
-			break
 		sim_player["momentum"] = int(sim_player["momentum"]) + int(sim_player["motive"])
 		sim_enemy["momentum"] = int(sim_enemy["momentum"]) + int(sim_enemy["motive"])
 		safety += 1
@@ -771,6 +775,10 @@ func _accumulate_hit_preview(
 			user["momentum"] = int(user["momentum"]) - ability.momentum_cost
 	if pay_momentum and not ability.momentum_cost_per_hit:
 		user["momentum"] = int(user["momentum"]) - ability.momentum_cost
+
+
+func _normalize_combatant_motive(combatant: Dictionary) -> void:
+	combatant["motive"] = maxi(1, int(combatant.get("motive", 1)))
 
 
 func _clone_combatant(combatant: Dictionary) -> Dictionary:

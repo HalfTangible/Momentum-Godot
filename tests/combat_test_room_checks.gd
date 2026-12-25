@@ -97,6 +97,15 @@ func _run_checks() -> void:
 			and int(restored_player["shield"]) == 5,
 			"Edit Values should restore the previous custom starting values."):
 		return
+	if not _expect(int(restored_room.player_fields["motive"].min_value) == 1
+			and int(restored_room.enemy_fields["motive"].min_value) == 1,
+			"Quick Test Motive inputs should not allow values below 1."):
+		return
+	restored_room.player_fields["motive"].value = 0
+	if not _expect(int(restored_room.collect_player_setup()["motive"]) == 1,
+			"Quick Test should clamp a Motive override of 0 up to 1."):
+		return
+	restored_room.player_fields["motive"].value = 6
 
 	game_state.begin_combat_test(player_setup, enemy_setup)
 	await process_frame
@@ -212,13 +221,32 @@ func _run_checks() -> void:
 			"After a cast refresh, Firebolt should still preview the pending spell resolve when the player keeps the turn."):
 		return
 
+	var game_state_setup := {
+		"preset": "hero",
+		"sheet_path": "res://data/characters/hero.tres",
+		"name": "Hero",
+		"max_health": 100,
+		"health": 100,
+		"momentum": 10,
+		"skill": 3,
+		"motive": -2,
+		"shield": 0,
+		"wards": 0,
+	}
+	game_state.begin_combat_test(game_state_setup, enemy_setup)
+	await process_frame
+	await process_frame
+	battle = current_scene
+	if not _expect(int(battle.player["motive"]) == 1,
+			"Combat setup should clamp a negative Motive override to 1."):
+		return
 	battle.player["motive"] = 0
 	battle.player["momentum"] = 0
 	battle.enemy["motive"] = 10
 	battle.enemy["momentum"] = 8
 	battle._finish_action()
-	if not _expect(int(battle.player["momentum"]) == 0 and int(battle.enemy["momentum"]) == 8,
-			"A zero-Motive combatant should not inflate the opponent's Momentum during a round refresh."):
+	if not _expect(int(battle.player["motive"]) == 1 and int(battle.player["momentum"]) == 1,
+			"A fighter should recover at least 1 Momentum on refresh because Motive cannot be less than 1."):
 		return
 	battle.player["motive"] = 10
 

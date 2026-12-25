@@ -26,6 +26,7 @@ the editor from `scenes/maps/map_template.tscn`; see `docs/map-painting.md`.
 - Three one-time encounters, each selecting a Goblin, Wolf, or Slime.
 - The source test combatants' baseline stats: 100 Health, 10 Momentum,
   10 Motive, and 3 Skill.
+- Motive is at least 1, so every fighter recovers Momentum on a round refresh.
 - Momentum-based turn order and round refreshes. An attack overwhelms when
   `user Momentum + user Skill >= target Momentum + 2 * target Skill`;
   overwhelming damage is doubled.

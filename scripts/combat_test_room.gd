@@ -121,7 +121,7 @@ func _make_side_panel(parent: Control, title_text: String, is_player: bool) -> D
 		"health": _add_spin_row(column, "HP", 0, 999, 100),
 		"momentum": _add_spin_row(column, "Momentum", -99, 999, 10),
 		"skill": _add_spin_row(column, "Skill", 0, 99, 3),
-		"motive": _add_spin_row(column, "Motive", 0, 99, 10),
+		"motive": _add_spin_row(column, "Motive", 1, 99, 10),
 		"shield": _add_spin_row(column, "Shield", 0, 99, 0),
 		"wards": _add_spin_row(column, "Wards", 0, 9, 0),
 	}
@@ -193,7 +193,7 @@ func _apply_preset(fields: Dictionary, preset_id: String) -> void:
 	fields["health"].value = sheet.max_health
 	fields["momentum"].value = sheet.starting_momentum
 	fields["skill"].value = sheet.skill
-	fields["motive"].value = sheet.motive
+	fields["motive"].value = maxi(1, sheet.motive)
 	fields["shield"].value = 0
 	fields["wards"].value = 0
 	applying_preset = false
@@ -207,7 +207,7 @@ func _apply_setup(fields: Dictionary, setup: Dictionary) -> void:
 	fields["health"].value = int(setup.get("health", setup.get("max_health", 100)))
 	fields["momentum"].value = int(setup.get("momentum", 10))
 	fields["skill"].value = int(setup.get("skill", 3))
-	fields["motive"].value = int(setup.get("motive", 10))
+	fields["motive"].value = maxi(1, int(setup.get("motive", 10)))
 	fields["shield"].value = int(setup.get("shield", 0))
 	fields["wards"].value = int(setup.get("wards", 0))
 	applying_preset = false
@@ -225,7 +225,7 @@ func _collect_setup(fields: Dictionary) -> Dictionary:
 		"health": clampi(int(fields["health"].value), 0, max_health),
 		"momentum": int(fields["momentum"].value),
 		"skill": int(fields["skill"].value),
-		"motive": int(fields["motive"].value),
+		"motive": maxi(1, int(fields["motive"].value)),
 		"shield": int(fields["shield"].value),
 		"wards": int(fields["wards"].value),
 	}

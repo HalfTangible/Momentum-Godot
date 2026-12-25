@@ -67,13 +67,31 @@ func _run_checks() -> void:
 	if not _expect(battle.player["pending_spells"].is_empty(), "A resolved spell should leave the queue."):
 		return
 
+	var clamped_sheet := CharacterSheet.new()
+	clamped_sheet.motive = 0
+	if not _expect(clamped_sheet.create_runtime_combatant()["motive"] == 1,
+			"Character sheets should clamp Motive to at least 1."):
+		return
+	var game_state := root.get_node("GameState")
+	var zero_setup := {"motive": 0}
+	var negative_setup := {"motive": -4}
+	if not _expect(game_state.apply_combatant_setup(_combatant("Clamp", 10), zero_setup)["motive"] == 1,
+			"A Motive override of 0 should clamp to 1."):
+		return
+	if not _expect(game_state.apply_combatant_setup(_combatant("Clamp", 10), negative_setup)["motive"] == 1,
+			"A negative Motive override should clamp to 1."):
+		return
+
 	battle.player["motive"] = 0
 	battle.player["momentum"] = 0
 	battle.enemy["motive"] = 10
 	battle.enemy["momentum"] = 6
 	battle._finish_action()
-	if not _expect(battle.player["momentum"] == 0 and battle.enemy["momentum"] == 6,
-			"Zero Motive should not keep adding the other combatant's Motive during a refresh."):
+	if not _expect(battle.player["motive"] == 1 and battle.player["momentum"] == 1,
+			"A fighter should recover at least 1 Momentum on refresh because Motive cannot be less than 1."):
+		return
+	if not _expect(battle.enemy["momentum"] == 16,
+			"Round refresh should add each fighter's clamped Motive once both sides can recover."):
 		return
 	battle.player["motive"] = 10
 	battle.enemy["motive"] = 10

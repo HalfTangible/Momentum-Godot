@@ -27,8 +27,8 @@ func begin_battle(enemy_name: String, encounter_id: String, player_position: Vec
 
 func begin_combat_test(player_setup: Dictionary, enemy_setup: Dictionary) -> void:
 	combat_test_mode = true
-	combat_test_player_setup = player_setup.duplicate(true)
-	combat_test_enemy_setup = enemy_setup.duplicate(true)
+	combat_test_player_setup = _normalize_setup(player_setup)
+	combat_test_enemy_setup = _normalize_setup(enemy_setup)
 	current_enemy_name = str(enemy_setup.get("name", "Enemy"))
 	active_encounter_id = ""
 	get_tree().change_scene_to_file(BATTLE_SCENE)
@@ -79,9 +79,22 @@ func apply_combatant_setup(combatant: Dictionary, setup: Dictionary) -> Dictiona
 	if setup.has("skill"):
 		combatant["skill"] = int(setup["skill"])
 	if setup.has("motive"):
-		combatant["motive"] = int(setup["motive"])
+		combatant["motive"] = clamp_motive(int(setup["motive"]))
+	else:
+		combatant["motive"] = clamp_motive(int(combatant.get("motive", 1)))
 	if setup.has("shield"):
 		combatant["shield"] = int(setup["shield"])
 	if setup.has("wards"):
 		combatant["wards"] = int(setup["wards"])
+	combatant["motive"] = clamp_motive(int(combatant.get("motive", 1)))
 	return combatant
+
+
+func clamp_motive(value: int) -> int:
+	return maxi(1, value)
+
+
+func _normalize_setup(setup: Dictionary) -> Dictionary:
+	var normalized := setup.duplicate(true)
+	normalized["motive"] = clamp_motive(int(normalized.get("motive", 1)))
+	return normalized
