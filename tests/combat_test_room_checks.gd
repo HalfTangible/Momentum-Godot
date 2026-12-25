@@ -186,6 +186,41 @@ func _run_checks() -> void:
 	if not _expect(int(firebolt_preview["player_momentum_after"]) == 17,
 			"Firebolt preview should pay the cast cost immediately."):
 		return
+	if not _expect(str(firebolt_preview["next_action"]) == "Spell resolves",
+			"Firebolt preview should say the pending spell resolves instead of promising a free action."):
+		return
+	if not _expect(str(firebolt_preview["summary"]).contains("resolves at 20 Mom")
+			and not str(firebolt_preview["summary"]).contains("uses 20 Mom"),
+			"Firebolt preview should describe cast-time Overwhelm Momentum, not a 20-point spend."):
+		return
+
+	battle.player["momentum"] = 3
+	battle.player["motive"] = 10
+	battle.player["skill"] = 3
+	battle.enemy["momentum"] = 0
+	battle.enemy["motive"] = 10
+	battle.enemy["skill"] = 3
+	battle.enemy["health"] = 100
+	battle.enemy["grit"] = 2
+	battle.enemy["wards"] = 0
+	battle.enemy["shield"] = 0
+	var refresh_preview: Dictionary = battle.preview_player_ability(firebolt)
+	if not _expect(int(refresh_preview["damage_total"]) == 10 and int(refresh_preview["overwhelming_hits"]) == 0,
+			"Firebolt preview should use refreshed enemy Momentum and cleared Grit when the cast starts a new round."):
+		return
+	if not _expect(str(refresh_preview["next_action"]) == "Spell resolves",
+			"After a cast refresh, Firebolt should still preview the pending spell resolve when the player keeps the turn."):
+		return
+
+	battle.player["motive"] = 0
+	battle.player["momentum"] = 0
+	battle.enemy["motive"] = 10
+	battle.enemy["momentum"] = 8
+	battle._finish_action()
+	if not _expect(int(battle.player["momentum"]) == 0 and int(battle.enemy["momentum"]) == 8,
+			"A zero-Motive combatant should not inflate the opponent's Momentum during a round refresh."):
+		return
+	battle.player["motive"] = 10
 
 	if not _expect(battle.get_node_or_null("HitFeedback") != null,
 			"Battle should create a HitFeedback layer for floating damage numbers."):

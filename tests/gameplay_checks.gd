@@ -67,6 +67,17 @@ func _run_checks() -> void:
 	if not _expect(battle.player["pending_spells"].is_empty(), "A resolved spell should leave the queue."):
 		return
 
+	battle.player["motive"] = 0
+	battle.player["momentum"] = 0
+	battle.enemy["motive"] = 10
+	battle.enemy["momentum"] = 6
+	battle._finish_action()
+	if not _expect(battle.player["momentum"] == 0 and battle.enemy["momentum"] == 6,
+			"Zero Motive should not keep adding the other combatant's Motive during a refresh."):
+		return
+	battle.player["motive"] = 10
+	battle.enemy["motive"] = 10
+
 	var hero_sheet: CharacterSheet = load("res://data/characters/hero.tres")
 	var goblin_sheet: CharacterSheet = load("res://data/characters/goblin.tres")
 	if not _expect(hero_sheet.create_runtime_combatant()["abilities"].size() == 7,

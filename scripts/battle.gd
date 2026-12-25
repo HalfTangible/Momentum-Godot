@@ -502,24 +502,30 @@ func _apply_damage(target: Dictionary, incoming_damage: int) -> void:
 
 
 func _finish_action() -> void:
-	if int(player["momentum"]) <= 0 or int(enemy["momentum"]) <= 0:
-		var safety := 0
-		while (int(player["momentum"]) <= 0 or int(enemy["momentum"]) <= 0) \
-				and int(player["health"]) > 0 and int(enemy["health"]) > 0 \
-				and safety < 64:
-			var player_before := int(player["momentum"])
-			var enemy_before := int(enemy["momentum"])
-			if int(player["health"]) > 0:
-				player["momentum"] = int(player["momentum"]) + int(player["motive"])
-			if int(enemy["health"]) > 0:
-				enemy["momentum"] = int(enemy["momentum"]) + int(enemy["motive"])
-			if int(player["momentum"]) == player_before and int(enemy["momentum"]) == enemy_before:
-				break
-			safety += 1
-		player["grit"] = 0
-		enemy["grit"] = 0
+	if _refresh_round_if_needed(player, enemy):
 		_add_log("New round: Momentum restored.")
 	_update_combatant_cards()
+
+
+func _refresh_round_if_needed(sim_player: Dictionary, sim_enemy: Dictionary) -> bool:
+	if int(sim_player["health"]) <= 0 or int(sim_enemy["health"]) <= 0:
+		return false
+	if int(sim_player["momentum"]) > 0 and int(sim_enemy["momentum"]) > 0:
+		return false
+
+	var safety := 0
+	while (int(sim_player["momentum"]) <= 0 or int(sim_enemy["momentum"]) <= 0) \
+			and safety < 64:
+		var player_can_recover := int(sim_player["momentum"]) <= 0 and int(sim_player["motive"]) > 0
+		var enemy_can_recover := int(sim_enemy["momentum"]) <= 0 and int(sim_enemy["motive"]) > 0
+		if not player_can_recover and not enemy_can_recover:
+			break
+		sim_player["momentum"] = int(sim_player["momentum"]) + int(sim_player["motive"])
+		sim_enemy["momentum"] = int(sim_enemy["momentum"]) + int(sim_enemy["motive"])
+		safety += 1
+	sim_player["grit"] = 0
+	sim_enemy["grit"] = 0
+	return true
 
 
 func _check_battle_end() -> bool:
@@ -625,6 +631,7 @@ func preview_player_ability(ability: AbilityDefinition) -> Dictionary:
 	var previous_feedback := hit_feedback_enabled
 	combat_log_enabled = false
 	hit_feedback_enabled = false
+	var round_reset := false
 	if ability.delivery == AbilityDefinition.Delivery.DELAYED:
 		preview["cast_only"] = true
 		preview["cast_momentum"] = int(sim_player["momentum"])
@@ -634,6 +641,7 @@ func preview_player_ability(ability: AbilityDefinition) -> Dictionary:
 			"target_is_enemy": ability.category == AbilityDefinition.Category.OFFENSIVE,
 			"momentum_at_cast": preview["cast_momentum"],
 		})
+		round_reset = _refresh_round_if_needed(sim_player, sim_enemy)
 		var resolve_target := _clone_combatant(
 			sim_enemy if ability.category == AbilityDefinition.Category.OFFENSIVE else sim_player
 		)
@@ -642,10 +650,10 @@ func preview_player_ability(ability: AbilityDefinition) -> Dictionary:
 		var live_target: Dictionary = sim_enemy \
 			if ability.category == AbilityDefinition.Category.OFFENSIVE else sim_player
 		_simulate_execute_ability(sim_player, live_target, ability, preview)
+		round_reset = _refresh_round_if_needed(sim_player, sim_enemy)
 	combat_log_enabled = previous_log
 	hit_feedback_enabled = previous_feedback
 
-	var round_reset := _simulate_finish_action(sim_player, sim_enemy)
 	preview["player_momentum_after"] = int(sim_player["momentum"])
 	preview["enemy_momentum_after"] = int(sim_enemy["momentum"])
 	preview["round_reset"] = round_reset
@@ -653,6 +661,8 @@ func preview_player_ability(ability: AbilityDefinition) -> Dictionary:
 		preview["next_action"] = "Victory"
 	elif int(sim_player["health"]) <= 0:
 		preview["next_action"] = "Defeat"
+	elif bool(preview["cast_only"]) and int(sim_player["momentum"]) >= int(sim_enemy["momentum"]):
+		preview["next_action"] = "Spell resolves"
 	elif round_reset:
 		preview["next_action"] = "New Round (+Motive)"
 	elif int(sim_player["momentum"]) >= int(sim_enemy["momentum"]):
@@ -669,7 +679,7 @@ func format_ability_preview(preview: Dictionary) -> String:
 		parts.append("Cast now")
 		if int(preview.get("damage_total", 0)) > 0 or int(preview.get("overwhelming_hits", 0)) > 0:
 			parts.append(_damage_preview_text(preview) + " on resolve")
-		parts.append("uses %d Mom" % int(preview["cast_momentum"]))
+		parts.append("resolves at %d Mom" % int(preview["cast_momentum"]))
 	elif int(preview.get("damage_total", 0)) > 0 or not preview.get("hit_damages", []).is_empty():
 		parts.append(_damage_preview_text(preview))
 	elif not str(preview.get("effect_text", "")).is_empty():
@@ -761,25 +771,6 @@ func _accumulate_hit_preview(
 			user["momentum"] = int(user["momentum"]) - ability.momentum_cost
 	if pay_momentum and not ability.momentum_cost_per_hit:
 		user["momentum"] = int(user["momentum"]) - ability.momentum_cost
-
-
-func _simulate_finish_action(sim_player: Dictionary, sim_enemy: Dictionary) -> bool:
-	if int(sim_player["momentum"]) > 0 and int(sim_enemy["momentum"]) > 0:
-		return false
-	var safety := 0
-	while (int(sim_player["momentum"]) <= 0 or int(sim_enemy["momentum"]) <= 0) \
-			and int(sim_player["health"]) > 0 and int(sim_enemy["health"]) > 0 \
-			and safety < 64:
-		var player_before := int(sim_player["momentum"])
-		var enemy_before := int(sim_enemy["momentum"])
-		sim_player["momentum"] = int(sim_player["momentum"]) + int(sim_player["motive"])
-		sim_enemy["momentum"] = int(sim_enemy["momentum"]) + int(sim_enemy["motive"])
-		if int(sim_player["momentum"]) == player_before and int(sim_enemy["momentum"]) == enemy_before:
-			break
-		safety += 1
-	sim_player["grit"] = 0
-	sim_enemy["grit"] = 0
-	return true
 
 
 func _clone_combatant(combatant: Dictionary) -> Dictionary:
