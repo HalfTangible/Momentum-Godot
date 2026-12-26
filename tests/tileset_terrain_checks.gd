@@ -216,6 +216,10 @@ func _check_world_scene() -> bool:
 		return false
 	if not _expect(world.get_node_or_null("Player") != null, "The overworld should still spawn the player."):
 		return false
+	for encounter_cell in [Vector2i(9, 11), Vector2i(30, 11), Vector2i(28, 18)]:
+		if not _expect(water.get_cell_source_id(encounter_cell) == -1,
+				"Encounter cell %s should stay on dry ground." % encounter_cell):
+			return false
 	if not _expect(world.get_node_or_null("OakA0") == null and world.get_node_or_null("Pine0") == null,
 			"Opening the overworld should not auto-place trees."):
 		return false

@@ -235,7 +235,7 @@ func _add_wall(parent: Node2D, center: Vector2, size: Vector2) -> void:
 
 func _create_encounters() -> void:
 	_add_encounter("forest_edge", _tile_center(Vector2i(9, 11)), Color(1.0, 0.78, 0.54))
-	_add_encounter("creek_path", _tile_center(Vector2i(30, 9)), Color(0.76, 0.9, 0.55))
+	_add_encounter("creek_path", _tile_center(Vector2i(30, 11)), Color(0.76, 0.9, 0.55))
 	_add_encounter("old_grove", _tile_center(Vector2i(28, 18)), Color(0.9, 0.72, 0.72))
 
 
