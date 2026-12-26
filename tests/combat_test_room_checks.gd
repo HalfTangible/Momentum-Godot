@@ -221,6 +221,25 @@ func _run_checks() -> void:
 			"After a cast refresh, Firebolt should still preview the pending spell resolve when the player keeps the turn."):
 		return
 
+	battle.player["momentum"] = 20
+	battle.player["skill"] = 3
+	battle.enemy["momentum"] = 10
+	battle.enemy["skill"] = 3
+	battle.enemy["health"] = 10
+	battle.enemy["wards"] = 0
+	battle.enemy["shield"] = 0
+	battle.enemy["grit"] = 0
+	var lethal_cast_preview: Dictionary = battle.preview_player_ability(firebolt)
+	if not _expect(int(lethal_cast_preview["damage_total"]) == 20,
+			"A lethal Firebolt preview should still report resolve damage."):
+		return
+	if not _expect(str(lethal_cast_preview["next_action"]) == "Spell resolves",
+			"A delayed spell preview should not report Victory before the spell actually resolves."):
+		return
+	if not _expect(int(battle.enemy["health"]) == 10,
+			"Previewing a delayed spell should leave the live target's Health unchanged."):
+		return
+
 	var game_state_setup := {
 		"preset": "hero",
 		"sheet_path": "res://data/characters/hero.tres",
@@ -403,6 +422,25 @@ func _run_checks() -> void:
 		return
 	if not _expect(int(slot_preview["overwhelming_hits"]) == 1,
 			"Per-slot Overwhelm previews should still apply the Heavy Attack bonus."):
+		return
+
+	battle.allies[0]["momentum"] = 20
+	battle.allies[0]["skill"] = 3
+	battle.allies[1]["momentum"] = 8
+	battle.allies[2]["momentum"] = 8
+	battle.allies[3]["momentum"] = 8
+	battle.enemies[0]["momentum"] = 10
+	battle.enemies[1]["momentum"] = 18
+	battle.enemies[1]["skill"] = 2
+	battle.enemies[1]["health"] = 10
+	battle.enemies[1]["wards"] = 0
+	battle.enemies[1]["shield"] = 0
+	battle.enemies[1]["grit"] = 0
+	battle.enemies[2]["momentum"] = 8
+	battle.enemies[3]["momentum"] = 9
+	var delayed_slot_preview: Dictionary = battle.preview_player_ability(firebolt)
+	if not _expect(str(delayed_slot_preview["next_action"]) == "Wolf acts",
+			"A delayed spell preview should keep a living target in turn order until the spell resolves."):
 		return
 
 	battle.hit_feedback_events.clear()

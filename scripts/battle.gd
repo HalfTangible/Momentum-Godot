@@ -1211,11 +1211,9 @@ func preview_player_ability(ability: AbilityDefinition) -> Dictionary:
 			"momentum_at_cast": preview["cast_momentum"],
 		})
 		round_reset = _refresh_round_for_sides(sim_allies, sim_enemies)
+		# Resolve damage is preview-only. The live board stays at post-cast state
+		# because the spell does not hit until the caster's next turn.
 		var resolve_target := _clone_combatant(preview_target)
-		if ability.category == AbilityDefinition.Category.OFFENSIVE:
-			resolve_target = _find_clone(sim_enemies, preview_target)
-		else:
-			resolve_target = _find_clone(sim_allies, preview_target)
 		_accumulate_hit_preview(preview, sim_actor, resolve_target, ability, int(preview["cast_momentum"]))
 	else:
 		_simulate_execute_ability(sim_actor, preview_target, ability, preview)
