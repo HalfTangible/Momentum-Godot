@@ -9,11 +9,60 @@ const ENEMY_SHEETS: Dictionary = {
 	"assassin": preload("res://data/characters/assassin.tres"),
 	"bruiser": preload("res://data/characters/bruiser.tres"),
 	"hero": preload("res://data/characters/hero.tres"),
+	"vanguard": preload("res://data/characters/vanguard.tres"),
+	"mage": preload("res://data/characters/mage.tres"),
+	"scout": preload("res://data/characters/scout.tres"),
 }
 const LOG_LINE_LIMIT := 8
+const MAX_SIDE_SIZE := 4
+const ALLY_TINTS: Array[Color] = [
+	Color.WHITE,
+	Color(0.82, 0.92, 1.0),
+	Color(0.86, 1.0, 0.86),
+	Color(1.0, 0.94, 0.78),
+]
+const ENEMY_TINTS: Array[Color] = [
+	Color(1.0, 0.72, 0.68),
+	Color(1.0, 0.8, 0.62),
+	Color(0.92, 0.7, 0.78),
+	Color(0.86, 0.74, 0.7),
+]
 
-var player: Dictionary
-var enemy: Dictionary
+var allies: Array = []
+var enemies: Array = []
+var _player_fallback: Dictionary = {}
+var _enemy_fallback: Dictionary = {}
+var player: Dictionary:
+	get:
+		if not allies.is_empty():
+			return allies[0]
+		return _player_fallback
+	set(value):
+		_player_fallback = value
+		_assign_slot(allies, 0, value, "player")
+var enemy: Dictionary:
+	get:
+		if not enemies.is_empty():
+			return enemies[0]
+		return _enemy_fallback
+	set(value):
+		_enemy_fallback = value
+		_assign_slot(enemies, 0, value, "enemy")
+
+var ally_cards: Array[PanelContainer] = []
+var enemy_cards: Array[PanelContainer] = []
+var ally_portraits: Array[TextureRect] = []
+var enemy_portraits: Array[TextureRect] = []
+var ally_health_bars: Array[ProgressBar] = []
+var enemy_health_bars: Array[ProgressBar] = []
+var ally_health_labels: Array[Label] = []
+var enemy_health_labels: Array[Label] = []
+var ally_status_labels: Array[Label] = []
+var enemy_status_labels: Array[Label] = []
+var ally_overwhelm_labels: Array[Label] = []
+var enemy_overwhelm_labels: Array[Label] = []
+var ally_name_labels: Array[Label] = []
+var enemy_name_labels: Array[Label] = []
 var player_health_bar: ProgressBar
 var enemy_health_bar: ProgressBar
 var player_health_label: Label
@@ -33,6 +82,7 @@ var hit_flash_tweens: Dictionary = {}
 var turn_label: Label
 var log_label: RichTextLabel
 var preview_label: Label
+var target_label: Label
 var command_row: HFlowContainer
 var log_lines: Array[String] = []
 var hit_feedback_events: Array[Dictionary] = []
@@ -40,6 +90,11 @@ var player_turn := false
 var battle_over := false
 var combat_log_enabled := true
 var hit_feedback_enabled := true
+var selected_enemy_slot := 0
+var selected_ally_slot := 0
+var active_side := "player"
+var active_slot := 0
+var advancing_turns := false
 
 
 func _ready() -> void:
@@ -47,31 +102,76 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_load_combatants()
 	_build_ui()
+	_ensure_valid_targets()
 	if GameState.combat_test_mode:
-		_add_log("Quick Test: " + player["name"] + " vs " + enemy["name"] + ".")
+		_add_log("Quick Test: " + _side_names(allies) + " vs " + _side_names(enemies) + ".")
+	elif enemies.size() == 1:
+		_add_log(enemies[0]["name"] + " appeared from the trees!")
 	else:
-		_add_log(enemy["name"] + " appeared from the trees!")
+		_add_log(_side_names(enemies) + " appeared from the trees!")
 	_update_combatant_cards()
 	_advance_until_player_turn()
 
 
-func _load_combatants() -> void:
-	if GameState.has_combat_test_setup():
-		player = _combatant_from_setup(GameState.combat_test_player_setup, HERO_SHEET)
-		enemy = _combatant_from_setup(GameState.combat_test_enemy_setup, ENEMY_SHEETS["goblin"])
-		player["side"] = "player"
-		enemy["side"] = "enemy"
-		_normalize_combatant_motive(player)
-		_normalize_combatant_motive(enemy)
+func _unhandled_input(event: InputEvent) -> void:
+	if battle_over or not player_turn:
 		return
-	var enemy_key := str(GameState.current_enemy_name).to_lower()
-	var enemy_sheet: CharacterSheet = ENEMY_SHEETS.get(enemy_key, ENEMY_SHEETS["goblin"])
-	player = HERO_SHEET.create_runtime_combatant()
-	enemy = enemy_sheet.create_runtime_combatant()
-	player["side"] = "player"
-	enemy["side"] = "enemy"
-	_normalize_combatant_motive(player)
-	_normalize_combatant_motive(enemy)
+	if event.is_action_pressed("ui_focus_next") or (event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_TAB):
+		cycle_enemy_target(1)
+		get_viewport().set_input_as_handled()
+	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_Q:
+		cycle_enemy_target(-1)
+		get_viewport().set_input_as_handled()
+	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_E:
+		cycle_enemy_target(1)
+		get_viewport().set_input_as_handled()
+
+
+func _load_combatants() -> void:
+	allies.clear()
+	enemies.clear()
+	if GameState.has_combat_test_setup():
+		var player_setups: Array = GameState.combat_test_player_setups
+		var enemy_setups: Array = GameState.combat_test_enemy_setups
+		if player_setups.is_empty() and not GameState.combat_test_player_setup.is_empty():
+			player_setups = [GameState.combat_test_player_setup]
+		if enemy_setups.is_empty() and not GameState.combat_test_enemy_setup.is_empty():
+			enemy_setups = [GameState.combat_test_enemy_setup]
+		for index in range(mini(player_setups.size(), MAX_SIDE_SIZE)):
+			allies.append(_stamp_combatant(
+				_combatant_from_setup(player_setups[index], HERO_SHEET),
+				"player",
+				index
+			))
+		for index in range(mini(enemy_setups.size(), MAX_SIDE_SIZE)):
+			enemies.append(_stamp_combatant(
+				_combatant_from_setup(enemy_setups[index], ENEMY_SHEETS["goblin"]),
+				"enemy",
+				index
+			))
+	else:
+		var party := GameState.get_party_runtime_combatants()
+		for index in range(mini(party.size(), MAX_SIDE_SIZE)):
+			allies.append(_stamp_combatant(party[index], "player", index))
+		var enemy_names: Array = GameState.current_enemy_names
+		if enemy_names.is_empty():
+			enemy_names = [GameState.current_enemy_name]
+		for index in range(mini(enemy_names.size(), MAX_SIDE_SIZE)):
+			var enemy_key := str(enemy_names[index]).to_lower()
+			var enemy_sheet: CharacterSheet = ENEMY_SHEETS.get(enemy_key, ENEMY_SHEETS["goblin"])
+			enemies.append(_stamp_combatant(enemy_sheet.create_runtime_combatant(), "enemy", index))
+	if allies.is_empty():
+		allies.append(_stamp_combatant(HERO_SHEET.create_runtime_combatant(), "player", 0))
+	if enemies.is_empty():
+		enemies.append(_stamp_combatant(ENEMY_SHEETS["goblin"].create_runtime_combatant(), "enemy", 0))
+	_disambiguate_names(allies)
+	_disambiguate_names(enemies)
+	_player_fallback = allies[0]
+	_enemy_fallback = enemies[0]
+	selected_enemy_slot = 0
+	selected_ally_slot = 0
+	active_side = "player"
+	active_slot = 0
 
 
 func _combatant_from_setup(setup: Dictionary, fallback_sheet: CharacterSheet) -> Dictionary:
@@ -87,6 +187,43 @@ func _combatant_from_setup(setup: Dictionary, fallback_sheet: CharacterSheet) ->
 	return combatant
 
 
+func _stamp_combatant(combatant: Dictionary, side_name: String, slot: int) -> Dictionary:
+	combatant["side"] = side_name
+	combatant["slot"] = slot
+	_normalize_combatant_motive(combatant)
+	if not combatant.has("pending_spells"):
+		combatant["pending_spells"] = []
+	if not combatant.has("abilities"):
+		combatant["abilities"] = []
+	return combatant
+
+
+func _assign_slot(side_list: Array, slot: int, combatant: Dictionary, side_name: String) -> void:
+	if combatant.is_empty():
+		return
+	_stamp_combatant(combatant, side_name, slot)
+	while side_list.size() <= slot:
+		side_list.append({})
+	side_list[slot] = combatant
+
+
+func _disambiguate_names(side_list: Array) -> void:
+	var seen: Dictionary = {}
+	for combatant in side_list:
+		var base_name := str(combatant.get("name", "Fighter"))
+		var count := int(seen.get(base_name, 0)) + 1
+		seen[base_name] = count
+		if count > 1:
+			combatant["name"] = "%s %d" % [base_name, count]
+
+
+func _side_names(side_list: Array) -> String:
+	var names: PackedStringArray = []
+	for combatant in side_list:
+		names.append(str(combatant.get("name", "Fighter")))
+	return ", ".join(names)
+
+
 func _build_ui() -> void:
 	var background := ColorRect.new()
 	background.color = Color(0.055, 0.09, 0.08)
@@ -97,8 +234,8 @@ func _build_ui() -> void:
 	var margin := MarginContainer.new()
 	margin.name = "BattleMargin"
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	margin.add_theme_constant_override("margin_left", 8)
-	margin.add_theme_constant_override("margin_right", 8)
+	margin.add_theme_constant_override("margin_left", 6)
+	margin.add_theme_constant_override("margin_right", 6)
 	margin.add_theme_constant_override("margin_top", 3)
 	margin.add_theme_constant_override("margin_bottom", 3)
 	add_child(margin)
@@ -114,7 +251,7 @@ func _build_ui() -> void:
 	layout.add_child(header)
 	var title := Label.new()
 	title.text = "MOMENTUM  /  QUICK TEST" if GameState.combat_test_mode else "MOMENTUM  /  ENCOUNTER"
-	title.add_theme_font_size_override("font_size", 13)
+	title.add_theme_font_size_override("font_size", 12)
 	title.add_theme_color_override("font_color", Color(0.92, 0.85, 0.64))
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
@@ -126,17 +263,72 @@ func _build_ui() -> void:
 	turn_label.add_theme_color_override("font_color", Color(0.8, 0.91, 0.73))
 	header.add_child(turn_label)
 
-	var combatants := HBoxContainer.new()
-	combatants.name = "Combatants"
-	combatants.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	combatants.add_theme_constant_override("separation", 4)
-	layout.add_child(combatants)
-	combatants.add_child(_make_combatant_card(player, true))
-	combatants.add_child(_make_combatant_card(enemy, false))
+	enemy_cards.clear()
+	enemy_portraits.clear()
+	enemy_health_bars.clear()
+	enemy_health_labels.clear()
+	enemy_status_labels.clear()
+	enemy_overwhelm_labels.clear()
+	enemy_name_labels.clear()
+	ally_cards.clear()
+	ally_portraits.clear()
+	ally_health_bars.clear()
+	ally_health_labels.clear()
+	ally_status_labels.clear()
+	ally_overwhelm_labels.clear()
+	ally_name_labels.clear()
+
+	if not _is_crowded_layout():
+		var combatants := HBoxContainer.new()
+		combatants.name = "Combatants"
+		combatants.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		combatants.add_theme_constant_override("separation", 4)
+		layout.add_child(combatants)
+		combatants.add_child(_make_combatant_card(allies[0], true, 0))
+		combatants.add_child(_make_combatant_card(enemies[0], false, 0))
+	else:
+		var enemy_slots := HBoxContainer.new()
+		enemy_slots.name = "EnemySlots"
+		enemy_slots.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		enemy_slots.add_theme_constant_override("separation", 3)
+		layout.add_child(enemy_slots)
+		for index in range(enemies.size()):
+			enemy_slots.add_child(_make_combatant_card(enemies[index], false, index))
+
+		var ally_slots := HBoxContainer.new()
+		ally_slots.name = "AllySlots"
+		ally_slots.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		ally_slots.add_theme_constant_override("separation", 3)
+		layout.add_child(ally_slots)
+		for index in range(allies.size()):
+			ally_slots.add_child(_make_combatant_card(allies[index], true, index))
+
+	var target_bar := HBoxContainer.new()
+	target_bar.name = "TargetBar"
+	target_bar.add_theme_constant_override("separation", 4)
+	layout.add_child(target_bar)
+	var prev_target := _make_button("<", Vector2(22, 16))
+	prev_target.name = "PrevTarget"
+	prev_target.pressed.connect(cycle_enemy_target.bind(-1))
+	target_bar.add_child(prev_target)
+	target_label = Label.new()
+	target_label.name = "TargetLabel"
+	target_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	target_label.add_theme_font_size_override("font_size", 9)
+	target_label.add_theme_color_override("font_color", Color(0.86, 0.9, 0.78))
+	target_bar.add_child(target_label)
+	var next_target := _make_button(">", Vector2(22, 16))
+	next_target.name = "NextTarget"
+	next_target.pressed.connect(cycle_enemy_target.bind(1))
+	target_bar.add_child(next_target)
+	var cycle_ally := _make_button("Ally", Vector2(40, 16))
+	cycle_ally.name = "CycleAlly"
+	cycle_ally.pressed.connect(cycle_ally_target.bind(1))
+	target_bar.add_child(cycle_ally)
 
 	var log_panel := PanelContainer.new()
 	log_panel.name = "BattleLog"
-	log_panel.custom_minimum_size = Vector2(0, 44)
+	log_panel.custom_minimum_size = Vector2(0, 28)
 	log_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	log_panel.add_theme_stylebox_override("panel", _panel_style(Color(0.09, 0.14, 0.12)))
 	layout.add_child(log_panel)
@@ -145,7 +337,7 @@ func _build_ui() -> void:
 	log_label.fit_content = false
 	log_label.scroll_following = true
 	log_label.scroll_active = true
-	log_label.custom_minimum_size = Vector2(0, 36)
+	log_label.custom_minimum_size = Vector2(0, 28)
 	log_label.add_theme_font_size_override("normal_font_size", 9)
 	log_label.add_theme_color_override("default_color", Color(0.86, 0.9, 0.84))
 	log_panel.add_child(log_label)
@@ -166,7 +358,7 @@ func _build_ui() -> void:
 
 	var command_panel := PanelContainer.new()
 	command_panel.name = "AbilityMenu"
-	command_panel.custom_minimum_size = Vector2(0, 92)
+	command_panel.custom_minimum_size = Vector2(0, 64 if _is_crowded_layout() else 84)
 	command_panel.add_theme_stylebox_override("panel", _panel_style(Color(0.09, 0.14, 0.12)))
 	layout.add_child(command_panel)
 	command_row = HFlowContainer.new()
@@ -185,78 +377,222 @@ func _build_ui() -> void:
 	add_child(hit_feedback_layer)
 
 
-func _make_combatant_card(combatant: Dictionary, is_player: bool) -> PanelContainer:
+func _make_combatant_card(combatant: Dictionary, is_player: bool, slot: int) -> PanelContainer:
 	var card := PanelContainer.new()
-	card.name = "PlayerCard" if is_player else "EnemyCard"
-	card.custom_minimum_size = Vector2(0, 78)
+	if is_player:
+		card.name = "PlayerCard" if slot == 0 else "AllySlot%d" % slot
+	else:
+		card.name = "EnemyCard" if slot == 0 else "EnemySlot%d" % slot
+	card.custom_minimum_size = Vector2(0, 46 if _is_crowded_layout() else 72)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	card.add_theme_stylebox_override(
-		"panel",
-		_panel_style(Color(0.11, 0.17, 0.15) if is_player else Color(0.19, 0.12, 0.12))
-	)
+	card.mouse_filter = Control.MOUSE_FILTER_STOP
+	card.gui_input.connect(_on_card_gui_input.bind(is_player, slot))
+	card.add_theme_stylebox_override("panel", _card_style(is_player, false, false, false))
 
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 5)
+	row.add_theme_constant_override("separation", 3)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.add_child(row)
 	var portrait := TextureRect.new()
 	var frame := AtlasTexture.new()
 	frame.atlas = IDLE_SHEET
 	frame.region = Rect2(0, 0, 64, 64)
 	portrait.texture = frame
-	portrait.custom_minimum_size = Vector2(28, 40)
+	portrait.custom_minimum_size = Vector2(16, 24) if _is_crowded_layout() else Vector2(28, 40)
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	if not is_player:
-		portrait.modulate = enemy_portrait_modulate
+	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	portrait.modulate = _slot_portrait_modulate(is_player, slot)
 	row.add_child(portrait)
 
 	var stats := VBoxContainer.new()
 	stats.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	stats.add_theme_constant_override("separation", 0)
+	stats.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(stats)
 	var name_row := HBoxContainer.new()
+	name_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stats.add_child(name_row)
 	var name_label := Label.new()
 	name_label.text = combatant["name"]
-	name_label.add_theme_font_size_override("font_size", 12)
+	name_label.add_theme_font_size_override("font_size", 9 if _is_crowded_layout() else 11)
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_label.clip_text = true
+	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	name_row.add_child(name_label)
 	var overwhelm_label := Label.new()
 	overwhelm_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	overwhelm_label.add_theme_font_size_override("font_size", 8)
+	overwhelm_label.add_theme_font_size_override("font_size", 7 if _is_crowded_layout() else 8)
+	overwhelm_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	name_row.add_child(overwhelm_label)
 
 	var health_label := Label.new()
 	health_label.text = "HP: 100 / 100"
-	health_label.add_theme_font_size_override("font_size", 9)
+	health_label.add_theme_font_size_override("font_size", 8)
+	health_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stats.add_child(health_label)
 	var health_bar := ProgressBar.new()
 	health_bar.max_value = combatant["max_health"]
 	health_bar.value = combatant["health"]
 	health_bar.show_percentage = false
-	health_bar.custom_minimum_size = Vector2(0, 6)
+	health_bar.custom_minimum_size = Vector2(0, 5)
+	health_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stats.add_child(health_bar)
 	var status_label := Label.new()
-	status_label.add_theme_font_size_override("font_size", 8)
+	status_label.add_theme_font_size_override("font_size", 7 if _is_crowded_layout() else 8)
 	status_label.add_theme_color_override("font_color", Color(0.76, 0.84, 0.73))
+	status_label.clip_text = true
+	status_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stats.add_child(status_label)
 
 	if is_player:
-		player_card = card
-		player_portrait = portrait
-		player_health_bar = health_bar
-		player_health_label = health_label
-		player_status_label = status_label
-		player_overwhelm_label = overwhelm_label
+		ally_cards.append(card)
+		ally_portraits.append(portrait)
+		ally_health_bars.append(health_bar)
+		ally_health_labels.append(health_label)
+		ally_status_labels.append(status_label)
+		ally_overwhelm_labels.append(overwhelm_label)
+		ally_name_labels.append(name_label)
+		if slot == 0:
+			player_card = card
+			player_portrait = portrait
+			player_health_bar = health_bar
+			player_health_label = health_label
+			player_status_label = status_label
+			player_overwhelm_label = overwhelm_label
+			player_portrait_modulate = portrait.modulate
 	else:
-		enemy_card = card
-		enemy_portrait = portrait
-		enemy_health_bar = health_bar
-		enemy_health_label = health_label
-		enemy_status_label = status_label
-		enemy_overwhelm_label = overwhelm_label
+		enemy_cards.append(card)
+		enemy_portraits.append(portrait)
+		enemy_health_bars.append(health_bar)
+		enemy_health_labels.append(health_label)
+		enemy_status_labels.append(status_label)
+		enemy_overwhelm_labels.append(overwhelm_label)
+		enemy_name_labels.append(name_label)
+		if slot == 0:
+			enemy_card = card
+			enemy_portrait = portrait
+			enemy_health_bar = health_bar
+			enemy_health_label = health_label
+			enemy_status_label = status_label
+			enemy_overwhelm_label = overwhelm_label
+			enemy_portrait_modulate = portrait.modulate
 	return card
+
+
+func _is_crowded_layout() -> bool:
+	return allies.size() > 1 or enemies.size() > 1
+
+
+func _slot_portrait_modulate(is_player: bool, slot: int) -> Color:
+	var palette := ALLY_TINTS if is_player else ENEMY_TINTS
+	return palette[slot % palette.size()]
+
+
+func _on_card_gui_input(event: InputEvent, is_player: bool, slot: int) -> void:
+	if battle_over or not player_turn:
+		return
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		if is_player:
+			select_ally_target(slot)
+		else:
+			select_enemy_target(slot)
+
+
+func select_enemy_target(slot: int) -> bool:
+	if slot < 0 or slot >= enemies.size():
+		return false
+	if not _is_living(enemies[slot]):
+		return false
+	selected_enemy_slot = slot
+	_update_combatant_cards()
+	return true
+
+
+func select_ally_target(slot: int) -> bool:
+	if slot < 0 or slot >= allies.size():
+		return false
+	if not _is_living(allies[slot]):
+		return false
+	selected_ally_slot = slot
+	_update_combatant_cards()
+	return true
+
+
+func cycle_enemy_target(direction: int = 1) -> void:
+	selected_enemy_slot = _next_living_slot(enemies, selected_enemy_slot, direction)
+	_update_combatant_cards()
+
+
+func cycle_ally_target(direction: int = 1) -> void:
+	selected_ally_slot = _next_living_slot(allies, selected_ally_slot, direction)
+	_update_combatant_cards()
+
+
+func _next_living_slot(side_list: Array, current_slot: int, direction: int) -> int:
+	if side_list.is_empty():
+		return 0
+	var step := 1 if direction >= 0 else -1
+	var slot := current_slot
+	for _i in range(side_list.size()):
+		slot = (slot + step + side_list.size()) % side_list.size()
+		if _is_living(side_list[slot]):
+			return slot
+	return current_slot
+
+
+func _ensure_valid_targets() -> void:
+	if selected_enemy_slot < 0 or selected_enemy_slot >= enemies.size() \
+			or not _is_living(enemies[selected_enemy_slot]):
+		selected_enemy_slot = _first_living_slot(enemies)
+	if selected_ally_slot < 0 or selected_ally_slot >= allies.size() \
+			or not _is_living(allies[selected_ally_slot]):
+		selected_ally_slot = active_slot if active_side == "player" and active_slot < allies.size() \
+			and _is_living(allies[active_slot]) else _first_living_slot(allies)
+
+
+func _first_living_slot(side_list: Array) -> int:
+	for index in range(side_list.size()):
+		if _is_living(side_list[index]):
+			return index
+	return 0
+
+
+func _is_living(combatant: Dictionary) -> bool:
+	return not combatant.is_empty() and int(combatant.get("health", 0)) > 0
+
+
+func _living_count(side_list: Array) -> int:
+	var count := 0
+	for combatant in side_list:
+		if _is_living(combatant):
+			count += 1
+	return count
+
+
+func _active_combatant() -> Dictionary:
+	if active_side == "enemy":
+		if active_slot >= 0 and active_slot < enemies.size():
+			return enemies[active_slot]
+		return enemy
+	if active_slot >= 0 and active_slot < allies.size():
+		return allies[active_slot]
+	return player
+
+
+func _selected_enemy() -> Dictionary:
+	_ensure_valid_targets()
+	if selected_enemy_slot >= 0 and selected_enemy_slot < enemies.size():
+		return enemies[selected_enemy_slot]
+	return enemy
+
+
+func _selected_ally() -> Dictionary:
+	_ensure_valid_targets()
+	if selected_ally_slot >= 0 and selected_ally_slot < allies.size():
+		return allies[selected_ally_slot]
+	return player
 
 
 func _show_categories() -> void:
@@ -264,14 +600,14 @@ func _show_categories() -> void:
 	_set_preview_text("Hover an ability to preview damage, Overwhelm, and turn order.")
 	if battle_over:
 		if GameState.combat_test_mode:
-			var rematch_button := _make_button("Rematch (Same Values)", Vector2(148, 36))
+			var rematch_button := _make_button("Rematch (Same Values)", Vector2(148, 32))
 			rematch_button.pressed.connect(_rematch_same_values)
 			command_row.add_child(rematch_button)
-			var edit_button := _make_button("Edit Values", Vector2(100, 36))
+			var edit_button := _make_button("Edit Values", Vector2(100, 32))
 			edit_button.pressed.connect(_edit_test_values)
 			command_row.add_child(edit_button)
 		else:
-			var return_button := _make_button("Return to forest", Vector2(150, 36))
+			var return_button := _make_button("Return to forest", Vector2(150, 32))
 			return_button.pressed.connect(_return_to_forest)
 			command_row.add_child(return_button)
 		return
@@ -281,7 +617,7 @@ func _show_categories() -> void:
 		waiting.add_theme_color_override("font_color", Color(0.79, 0.84, 0.74))
 		command_row.add_child(waiting)
 		if GameState.combat_test_mode:
-			var edit_during := _make_button("Edit Values", Vector2(92, 28))
+			var edit_during := _make_button("Edit Values", Vector2(92, 26))
 			edit_during.pressed.connect(_edit_test_values)
 			command_row.add_child(edit_during)
 		return
@@ -292,11 +628,11 @@ func _show_categories() -> void:
 		{"name": "Utility", "value": AbilityDefinition.Category.UTILITY},
 	]
 	for category in categories:
-		var button := _make_button(category["name"], Vector2(112, 34))
+		var button := _make_button(category["name"], Vector2(100, 26))
 		button.pressed.connect(_show_category_abilities.bind(category["value"]))
 		command_row.add_child(button)
 	if GameState.combat_test_mode:
-		var edit_live := _make_button("Edit Values", Vector2(92, 34))
+		var edit_live := _make_button("Edit Values", Vector2(92, 26))
 		edit_live.pressed.connect(_edit_test_values)
 		command_row.add_child(edit_live)
 
@@ -306,16 +642,17 @@ func _show_category_abilities(category: AbilityDefinition.Category) -> void:
 		return
 	_clear_command_row()
 	_set_preview_text("Hover an ability to preview damage, Overwhelm, and turn order.")
-	var back_button := _make_button("Back", Vector2(66, 36))
+	var back_button := _make_button("Back", Vector2(66, 34))
 	back_button.pressed.connect(_show_categories)
 	command_row.add_child(back_button)
 
-	for ability in player["abilities"]:
+	var actor := _active_combatant()
+	for ability in actor["abilities"]:
 		if ability.category != category:
 			continue
 		var button := _make_button(
 			ability.ability_name + "\n" + str(ability.momentum_cost) + " Momentum",
-			Vector2(118, 40)
+			Vector2(118, 34 if _is_crowded_layout() else 40)
 		)
 		button.pressed.connect(_select_ability.bind(ability))
 		button.mouse_entered.connect(_preview_ability.bind(ability))
@@ -340,70 +677,149 @@ func _select_ability(ability: AbilityDefinition) -> void:
 	if not player_turn or battle_over:
 		return
 	player_turn = false
-	var target_is_enemy := ability.category == AbilityDefinition.Category.OFFENSIVE
-	var target: Dictionary = enemy if target_is_enemy else player
+	var actor := _active_combatant()
+	var target := _target_for_ability(actor, ability)
+	var target_is_enemy_side := str(target.get("side", "")) == "enemy"
 	if ability.delivery == AbilityDefinition.Delivery.DELAYED:
-		_cast_spell(player, target_is_enemy, ability)
+		_cast_spell(actor, target_is_enemy_side, ability, int(target.get("slot", 0)))
 	else:
-		_execute_ability(player, target, ability)
+		_execute_ability(actor, target, ability)
 	_finish_action()
 	if not _check_battle_end():
 		_advance_until_player_turn()
 
 
+func _target_for_ability(user: Dictionary, ability: AbilityDefinition) -> Dictionary:
+	_ensure_valid_targets()
+	if ability.category == AbilityDefinition.Category.OFFENSIVE:
+		if str(user.get("side", "player")) == "player":
+			return _selected_enemy()
+		return _choose_enemy_ai_target()
+	if str(user.get("side", "player")) == "player":
+		return _selected_ally()
+	return user
+
+
+func _choose_enemy_ai_target() -> Dictionary:
+	var best: Dictionary = {}
+	for combatant in allies:
+		if not _is_living(combatant):
+			continue
+		if best.is_empty() \
+				or int(combatant["health"]) < int(best["health"]) \
+				or (int(combatant["health"]) == int(best["health"]) and int(combatant["slot"]) < int(best["slot"])):
+			best = combatant
+	return best if not best.is_empty() else player
+
+
 func _advance_until_player_turn() -> void:
+	if advancing_turns:
+		return
+	advancing_turns = true
 	while not battle_over:
 		if _check_battle_end():
+			advancing_turns = false
 			return
-		player_turn = int(player["momentum"]) >= int(enemy["momentum"])
+		_ensure_valid_targets()
+		var actor := select_next_actor(allies, enemies)
+		if actor.is_empty():
+			advancing_turns = false
+			return
+		active_side = str(actor.get("side", "player"))
+		active_slot = int(actor.get("slot", 0))
+		player_turn = active_side == "player"
 		if player_turn:
-			if _resolve_pending_spell(player):
+			if _resolve_pending_spell(actor):
 				_finish_action()
 				if _check_battle_end():
+					advancing_turns = false
 					return
 				continue
-			turn_label.text = "Your turn"
+			selected_ally_slot = active_slot
+			turn_label.text = str(actor["name"]) + "'s turn" if allies.size() > 1 else "Your turn"
 			_show_categories()
 			_update_combatant_cards()
+			advancing_turns = false
 			return
 
-		turn_label.text = enemy["name"] + " is acting..."
+		turn_label.text = str(actor["name"]) + " is acting..."
 		_show_categories()
 		_update_combatant_cards()
-		await get_tree().create_timer(0.65).timeout
-		if _resolve_pending_spell(enemy):
+		if is_inside_tree():
+			await get_tree().create_timer(0.45).timeout
+		if _resolve_pending_spell(actor):
 			_finish_action()
 			if _check_battle_end():
+				advancing_turns = false
 				return
 			continue
-		var ability: AbilityDefinition = _choose_enemy_ability()
-		var target: Dictionary = player if ability.category == AbilityDefinition.Category.OFFENSIVE else enemy
+		var ability: AbilityDefinition = _choose_enemy_ability(actor)
+		var target := _target_for_ability(actor, ability)
+		var target_is_enemy_side := str(target.get("side", "")) == "enemy"
 		if ability.delivery == AbilityDefinition.Delivery.DELAYED:
-			_cast_spell(enemy, false, ability)
+			_cast_spell(actor, target_is_enemy_side, ability, int(target.get("slot", 0)))
 			_finish_action()
 			continue
-		_execute_ability(enemy, target, ability)
+		_execute_ability(actor, target, ability)
 		_finish_action()
+	advancing_turns = false
 
 
-func _choose_enemy_ability() -> AbilityDefinition:
+func select_next_actor(sim_allies: Array, sim_enemies: Array) -> Dictionary:
+	var best: Dictionary = {}
+	for combatant in sim_allies:
+		if _is_living(combatant) and _is_better_actor(combatant, best):
+			best = combatant
+	for combatant in sim_enemies:
+		if _is_living(combatant) and _is_better_actor(combatant, best):
+			best = combatant
+	return best
+
+
+func _is_better_actor(candidate: Dictionary, current: Dictionary) -> bool:
+	if current.is_empty():
+		return true
+	var candidate_momentum := int(candidate.get("momentum", 0))
+	var current_momentum := int(current.get("momentum", 0))
+	if candidate_momentum != current_momentum:
+		return candidate_momentum > current_momentum
+	var candidate_side := str(candidate.get("side", ""))
+	var current_side := str(current.get("side", ""))
+	if candidate_side != current_side:
+		return candidate_side == "player"
+	return int(candidate.get("slot", 0)) < int(current.get("slot", 0))
+
+
+func _choose_enemy_ability(actor: Dictionary) -> AbilityDefinition:
 	var options: Array[AbilityDefinition] = []
-	for ability in enemy["abilities"]:
+	for ability in actor["abilities"]:
 		if ability.category == AbilityDefinition.Category.OFFENSIVE:
 			options.append(ability)
-	if int(enemy["health"]) < 45:
-		for ability in enemy["abilities"]:
+	if int(actor["health"]) < 45:
+		for ability in actor["abilities"]:
 			if ability.category == AbilityDefinition.Category.DEFENSIVE:
 				options.append(ability)
+	if options.is_empty():
+		for ability in actor["abilities"]:
+			options.append(ability)
 	return options.pick_random()
 
 
-func _cast_spell(user: Dictionary, target_is_enemy: bool, ability: AbilityDefinition) -> void:
+func _cast_spell(
+	user: Dictionary,
+	target_is_enemy: bool,
+	ability: AbilityDefinition,
+	target_slot: int = -1
+) -> void:
 	var cast_momentum: int = user["momentum"]
 	user["momentum"] = int(user["momentum"]) - ability.momentum_cost
+	var resolved_slot := target_slot
+	if resolved_slot < 0:
+		resolved_slot = selected_enemy_slot if target_is_enemy else selected_ally_slot
 	user["pending_spells"].append({
 		"ability": ability,
 		"target_is_enemy": target_is_enemy,
+		"target_slot": resolved_slot,
 		"momentum_at_cast": cast_momentum,
 	})
 	_add_log(user["name"] + " begins casting " + ability.ability_name
@@ -415,11 +831,7 @@ func _resolve_pending_spell(user: Dictionary) -> bool:
 	if user["pending_spells"].is_empty():
 		return false
 	var pending: Dictionary = user["pending_spells"].pop_front()
-	var target: Dictionary
-	if pending["target_is_enemy"]:
-		target = enemy
-	else:
-		target = player
+	var target := _resolve_spell_target(pending)
 	_add_log(user["name"] + " unleashes " + pending["ability"].ability_name + "!")
 	_execute_ability(
 		user,
@@ -429,6 +841,18 @@ func _resolve_pending_spell(user: Dictionary) -> bool:
 		false
 	)
 	return true
+
+
+func _resolve_spell_target(pending: Dictionary) -> Dictionary:
+	var target_is_enemy := bool(pending.get("target_is_enemy", true))
+	var side_list: Array = enemies if target_is_enemy else allies
+	var slot := int(pending.get("target_slot", 0))
+	if slot >= 0 and slot < side_list.size() and _is_living(side_list[slot]):
+		return side_list[slot]
+	var fallback_slot := _first_living_slot(side_list)
+	if fallback_slot >= 0 and fallback_slot < side_list.size():
+		return side_list[fallback_slot]
+	return enemy if target_is_enemy else player
 
 
 func _execute_ability(
@@ -462,23 +886,34 @@ func _execute_ability(
 				health_before - int(target["health"]),
 				wards_before > 0
 			)
-			_add_log(user["name"] + " hits with " + ability.ability_name + " for "
-				+ str(damage) + " damage.")
+			_add_log(user["name"] + " hits " + str(target.get("name", "the target"))
+				+ " with " + ability.ability_name + " for " + str(damage) + " damage.")
 			if pay_momentum and ability.momentum_cost_per_hit:
 				user["momentum"] = int(user["momentum"]) - ability.momentum_cost
 
 	if ability.shield_amount > 0:
-		user["shield"] = int(user["shield"]) + ability.shield_amount
-		_add_log(user["name"] + " gains " + str(ability.shield_amount) + " shield.")
+		target["shield"] = int(target["shield"]) + ability.shield_amount
+		if target == user or str(target.get("name", "")) == str(user.get("name", "")):
+			_add_log(user["name"] + " gains " + str(ability.shield_amount) + " shield.")
+		else:
+			_add_log(user["name"] + " shields " + str(target["name"]) + " for "
+				+ str(ability.shield_amount) + ".")
 	if ability.grit_amount > 0:
-		user["grit"] = ability.grit_amount
-		_add_log(user["name"] + " braces against the next round of attacks.")
+		target["grit"] = ability.grit_amount
+		if target == user or str(target.get("name", "")) == str(user.get("name", "")):
+			_add_log(user["name"] + " braces against the next round of attacks.")
+		else:
+			_add_log(user["name"] + " braces " + str(target["name"]) + " against the next round of attacks.")
 	if ability.ward_amount > 0:
-		user["wards"] = int(user["wards"]) + ability.ward_amount
-		_add_log(user["name"] + " prepares " + str(ability.ward_amount) + " ward.")
+		target["wards"] = int(target["wards"]) + ability.ward_amount
+		if target == user or str(target.get("name", "")) == str(user.get("name", "")):
+			_add_log(user["name"] + " prepares " + str(ability.ward_amount) + " ward.")
+		else:
+			_add_log(user["name"] + " wards " + str(target["name"]) + ".")
 
 	if pay_momentum and not ability.momentum_cost_per_hit:
 		user["momentum"] = int(user["momentum"]) - ability.momentum_cost
+	_ensure_valid_targets()
 	_update_combatant_cards()
 
 
@@ -508,57 +943,96 @@ func _apply_damage(target: Dictionary, incoming_damage: int) -> void:
 
 
 func _finish_action() -> void:
-	if _refresh_round_if_needed(player, enemy):
+	if _refresh_round_for_sides(allies, enemies):
 		_add_log("New round: Momentum restored.")
+	_ensure_valid_targets()
 	_update_combatant_cards()
 
 
 func _refresh_round_if_needed(sim_player: Dictionary, sim_enemy: Dictionary) -> bool:
-	if int(sim_player["health"]) <= 0 or int(sim_enemy["health"]) <= 0:
+	return _refresh_round_for_sides([sim_player], [sim_enemy])
+
+
+func _refresh_round_for_sides(sim_allies: Array, sim_enemies: Array) -> bool:
+	if _living_count(sim_allies) <= 0 or _living_count(sim_enemies) <= 0:
 		return false
-	if int(sim_player["momentum"]) > 0 and int(sim_enemy["momentum"]) > 0:
+	if not _any_living_momentum_depleted(sim_allies, sim_enemies):
 		return false
 
-	_normalize_combatant_motive(sim_player)
-	_normalize_combatant_motive(sim_enemy)
-	var player_before := int(sim_player["momentum"])
-	var enemy_before := int(sim_enemy["momentum"])
+	var before: Array[int] = []
+	for combatant in sim_allies:
+		_normalize_combatant_motive(combatant)
+		before.append(int(combatant.get("momentum", 0)))
+	for combatant in sim_enemies:
+		_normalize_combatant_motive(combatant)
+		before.append(int(combatant.get("momentum", 0)))
+
 	var safety := 0
-	while (int(sim_player["momentum"]) <= 0 or int(sim_enemy["momentum"]) <= 0) \
-			and safety < 64:
-		sim_player["momentum"] = int(sim_player["momentum"]) + int(sim_player["motive"])
-		sim_enemy["momentum"] = int(sim_enemy["momentum"]) + int(sim_enemy["motive"])
+	while _any_living_momentum_depleted(sim_allies, sim_enemies) and safety < 64:
+		for combatant in sim_allies:
+			if _is_living(combatant):
+				combatant["momentum"] = int(combatant["momentum"]) + int(combatant["motive"])
+		for combatant in sim_enemies:
+			if _is_living(combatant):
+				combatant["momentum"] = int(combatant["momentum"]) + int(combatant["motive"])
 		safety += 1
-	sim_player["grit"] = 0
-	sim_enemy["grit"] = 0
-	return int(sim_player["momentum"]) != player_before or int(sim_enemy["momentum"]) != enemy_before
+
+	for combatant in sim_allies:
+		if _is_living(combatant):
+			combatant["grit"] = 0
+	for combatant in sim_enemies:
+		if _is_living(combatant):
+			combatant["grit"] = 0
+
+	var index := 0
+	for combatant in sim_allies:
+		if int(combatant.get("momentum", 0)) != before[index]:
+			return true
+		index += 1
+	for combatant in sim_enemies:
+		if int(combatant.get("momentum", 0)) != before[index]:
+			return true
+		index += 1
+	return false
+
+
+func _any_living_momentum_depleted(sim_allies: Array, sim_enemies: Array) -> bool:
+	for combatant in sim_allies:
+		if _is_living(combatant) and int(combatant.get("momentum", 0)) <= 0:
+			return true
+	for combatant in sim_enemies:
+		if _is_living(combatant) and int(combatant.get("momentum", 0)) <= 0:
+			return true
+	return false
 
 
 func _check_battle_end() -> bool:
 	if battle_over:
 		return true
-	if int(enemy["health"]) <= 0:
+	if _living_count(enemies) <= 0:
 		battle_over = true
 		player_turn = false
 		turn_label.text = "Victory!"
-		_add_log(enemy["name"] + " is defeated.")
+		_add_log(_side_names(enemies) + " defeated.")
 		_show_categories()
+		_update_combatant_cards()
 		return true
-	if int(player["health"]) <= 0:
+	if _living_count(allies) <= 0:
 		battle_over = true
 		player_turn = false
 		turn_label.text = "Defeat"
 		if GameState.combat_test_mode:
-			_add_log(player["name"] + " is down. Rematch or edit the starting values.")
+			_add_log("The party is down. Rematch or edit the starting values.")
 		else:
-			_add_log("Hero is down. Return to the forest to regroup.")
+			_add_log("The party is down. Return to the forest to regroup.")
 		_show_categories()
+		_update_combatant_cards()
 		return true
 	return false
 
 
 func _return_to_forest() -> void:
-	GameState.finish_battle(int(enemy["health"]) <= 0)
+	GameState.finish_battle(_living_count(enemies) <= 0)
 
 
 func _rematch_same_values() -> void:
@@ -570,20 +1044,102 @@ func _edit_test_values() -> void:
 
 
 func _update_combatant_cards() -> void:
-	if player_health_bar == null:
+	if ally_cards.is_empty() and enemy_cards.is_empty():
 		return
-	player_health_bar.max_value = int(player["max_health"])
-	enemy_health_bar.max_value = int(enemy["max_health"])
-	player_health_bar.value = int(player["health"])
-	enemy_health_bar.value = int(enemy["health"])
-	player_health_label.text = "HP: %d / %d" % [player["health"], player["max_health"]]
-	enemy_health_label.text = "HP: %d / %d" % [enemy["health"], enemy["max_health"]]
-	player_status_label.text = _status_text(player)
-	enemy_status_label.text = _status_text(enemy)
-	_update_overwhelm_label(player_overwhelm_label, player, enemy)
-	_update_overwhelm_label(enemy_overwhelm_label, enemy, player)
-	if player["health"] > 0 and enemy["health"] > 0:
-		turn_label.text = "Your turn" if player_turn else "Enemy momentum: " + str(enemy["momentum"])
+	_ensure_valid_targets()
+	var selected_enemy := _selected_enemy()
+	var selected_ally := _selected_ally()
+	for index in range(allies.size()):
+		_update_one_card(
+			allies[index],
+			ally_cards,
+			ally_health_bars,
+			ally_health_labels,
+			ally_status_labels,
+			ally_overwhelm_labels,
+			ally_name_labels,
+			ally_portraits,
+			index,
+			true,
+			selected_enemy
+		)
+	for index in range(enemies.size()):
+		_update_one_card(
+			enemies[index],
+			enemy_cards,
+			enemy_health_bars,
+			enemy_health_labels,
+			enemy_status_labels,
+			enemy_overwhelm_labels,
+			enemy_name_labels,
+			enemy_portraits,
+			index,
+			false,
+			selected_ally
+		)
+	_update_target_label()
+	if turn_label != null and _living_count(allies) > 0 and _living_count(enemies) > 0 and not battle_over:
+		if player_turn:
+			var actor := _active_combatant()
+			turn_label.text = str(actor.get("name", "Hero")) + "'s turn" if allies.size() > 1 else "Your turn"
+		else:
+			var actor := _active_combatant()
+			if enemies.size() == 1:
+				turn_label.text = "Enemy momentum: " + str(enemies[0]["momentum"])
+			else:
+				turn_label.text = str(actor.get("name", "Enemy")) + " acting"
+
+
+func _update_one_card(
+	combatant: Dictionary,
+	cards: Array[PanelContainer],
+	health_bars: Array[ProgressBar],
+	health_labels: Array[Label],
+	status_labels: Array[Label],
+	overwhelm_labels: Array[Label],
+	name_labels: Array[Label],
+	portraits: Array[TextureRect],
+	index: int,
+	is_player: bool,
+	overwhelm_target: Dictionary
+) -> void:
+	if index >= cards.size():
+		return
+	var living := _is_living(combatant)
+	health_bars[index].max_value = int(combatant["max_health"])
+	health_bars[index].value = int(combatant["health"])
+	health_labels[index].text = "HP: %d / %d" % [combatant["health"], combatant["max_health"]]
+	status_labels[index].text = "KO" if not living else _status_text(combatant)
+	name_labels[index].text = str(combatant["name"]) + ("  KO" if not living else "")
+	var is_active := living and str(combatant.get("side", "")) == active_side \
+		and int(combatant.get("slot", -1)) == active_slot
+	var is_selected := living and (
+		(is_player and index == selected_ally_slot) or (not is_player and index == selected_enemy_slot)
+	)
+	cards[index].add_theme_stylebox_override(
+		"panel",
+		_card_style(is_player, is_active, is_selected, not living)
+	)
+	cards[index].modulate = Color(0.55, 0.55, 0.55, 0.9) if not living else Color.WHITE
+	if portraits[index] != null:
+		portraits[index].modulate = Color(0.4, 0.4, 0.4) if not living \
+			else _slot_portrait_modulate(is_player, index)
+	if not living or overwhelm_target.is_empty() or not _is_living(overwhelm_target):
+		overwhelm_labels[index].text = "KO" if not living else ""
+		overwhelm_labels[index].add_theme_color_override("font_color", Color(0.7, 0.7, 0.7))
+	else:
+		_update_overwhelm_label(overwhelm_labels[index], combatant, overwhelm_target)
+
+
+func _update_target_label() -> void:
+	if target_label == null:
+		return
+	var enemy_target := _selected_enemy()
+	var ally_target := _selected_ally()
+	target_label.text = "Target: %s    Ally: %s    Tab/Q/E cycle" % [
+		str(enemy_target.get("name", "None")),
+		str(ally_target.get("name", "None")),
+	]
 
 
 func _update_overwhelm_label(label: Label, attacker: Dictionary, defender: Dictionary) -> void:
@@ -591,23 +1147,23 @@ func _update_overwhelm_label(label: Label, attacker: Dictionary, defender: Dicti
 		return
 	var needed := overwhelm_threshold(attacker, defender)
 	if int(attacker["momentum"]) >= needed:
-		label.text = "OVERWHELM READY"
+		label.text = "OVERWHELM READY" if not _is_crowded_layout() else "READY"
 		label.add_theme_color_override("font_color", Color(1.0, 0.84, 0.42))
 	else:
-		label.text = "Need %d Mom" % needed
+		label.text = "Need %d Mom" % needed if not _is_crowded_layout() else "Need %d" % needed
 		label.add_theme_color_override("font_color", Color(0.78, 0.82, 0.74))
 
 
 func _status_text(combatant: Dictionary) -> String:
-	var text := "Mom %d   Skill %d   Motive %d" % [
+	var text := "Mom %d  Sk %d  Mot %d" % [
 		combatant["momentum"], combatant["skill"], combatant["motive"]
 	]
 	if int(combatant["shield"]) > 0:
-		text += "   Sh %d" % combatant["shield"]
+		text += "  Sh %d" % combatant["shield"]
 	if int(combatant["wards"]) > 0:
-		text += "   Wd %d" % combatant["wards"]
+		text += "  Wd %d" % combatant["wards"]
 	if int(combatant["grit"]) > 0:
-		text += "   Grit %d" % combatant["grit"]
+		text += "  Grit %d" % combatant["grit"]
 	return text
 
 
@@ -616,8 +1172,13 @@ func _preview_ability(ability: AbilityDefinition) -> void:
 
 
 func preview_player_ability(ability: AbilityDefinition) -> Dictionary:
-	var sim_player := _clone_combatant(player)
-	var sim_enemy := _clone_combatant(enemy)
+	var actor := _active_combatant() if player_turn or active_side == "player" else player
+	if not _is_living(actor):
+		actor = player
+	var sim_allies := _clone_side(allies)
+	var sim_enemies := _clone_side(enemies)
+	var sim_actor := _find_clone(sim_allies, actor)
+	var preview_target := _preview_target_for(ability, sim_actor, sim_allies, sim_enemies)
 	var preview := {
 		"ability_name": ability.ability_name,
 		"damage_total": 0,
@@ -627,10 +1188,11 @@ func preview_player_ability(ability: AbilityDefinition) -> Dictionary:
 		"warded_hits": 0,
 		"hit_damages": [],
 		"cast_only": false,
-		"cast_momentum": int(sim_player["momentum"]),
-		"player_momentum_before": int(sim_player["momentum"]),
-		"enemy_momentum_before": int(sim_enemy["momentum"]),
+		"cast_momentum": int(sim_actor["momentum"]),
+		"player_momentum_before": int(sim_actor["momentum"]),
+		"enemy_momentum_before": int(preview_target.get("momentum", 0)),
 		"effect_text": "",
+		"target_name": str(preview_target.get("name", "")),
 	}
 
 	var previous_log := combat_log_enabled
@@ -640,47 +1202,83 @@ func preview_player_ability(ability: AbilityDefinition) -> Dictionary:
 	var round_reset := false
 	if ability.delivery == AbilityDefinition.Delivery.DELAYED:
 		preview["cast_only"] = true
-		preview["cast_momentum"] = int(sim_player["momentum"])
-		sim_player["momentum"] = int(sim_player["momentum"]) - ability.momentum_cost
-		sim_player["pending_spells"].append({
+		preview["cast_momentum"] = int(sim_actor["momentum"])
+		sim_actor["momentum"] = int(sim_actor["momentum"]) - ability.momentum_cost
+		sim_actor["pending_spells"].append({
 			"ability": ability,
 			"target_is_enemy": ability.category == AbilityDefinition.Category.OFFENSIVE,
+			"target_slot": int(preview_target.get("slot", 0)),
 			"momentum_at_cast": preview["cast_momentum"],
 		})
-		round_reset = _refresh_round_if_needed(sim_player, sim_enemy)
-		var resolve_target := _clone_combatant(
-			sim_enemy if ability.category == AbilityDefinition.Category.OFFENSIVE else sim_player
-		)
-		_accumulate_hit_preview(preview, sim_player, resolve_target, ability, int(preview["cast_momentum"]))
+		round_reset = _refresh_round_for_sides(sim_allies, sim_enemies)
+		var resolve_target := _clone_combatant(preview_target)
+		if ability.category == AbilityDefinition.Category.OFFENSIVE:
+			resolve_target = _find_clone(sim_enemies, preview_target)
+		else:
+			resolve_target = _find_clone(sim_allies, preview_target)
+		_accumulate_hit_preview(preview, sim_actor, resolve_target, ability, int(preview["cast_momentum"]))
 	else:
-		var live_target: Dictionary = sim_enemy \
-			if ability.category == AbilityDefinition.Category.OFFENSIVE else sim_player
-		_simulate_execute_ability(sim_player, live_target, ability, preview)
-		round_reset = _refresh_round_if_needed(sim_player, sim_enemy)
+		_simulate_execute_ability(sim_actor, preview_target, ability, preview)
+		round_reset = _refresh_round_for_sides(sim_allies, sim_enemies)
 	combat_log_enabled = previous_log
 	hit_feedback_enabled = previous_feedback
 
-	preview["player_momentum_after"] = int(sim_player["momentum"])
-	preview["enemy_momentum_after"] = int(sim_enemy["momentum"])
+	preview["player_momentum_after"] = int(sim_actor["momentum"])
+	preview["enemy_momentum_after"] = int(preview_target.get("momentum", 0))
 	preview["round_reset"] = round_reset
-	if int(sim_enemy["health"]) <= 0:
-		preview["next_action"] = "Victory"
-	elif int(sim_player["health"]) <= 0:
-		preview["next_action"] = "Defeat"
-	elif bool(preview["cast_only"]) and int(sim_player["momentum"]) >= int(sim_enemy["momentum"]):
-		preview["next_action"] = "Spell resolves"
-	elif round_reset:
-		preview["next_action"] = "New Round (+Motive)"
-	elif int(sim_player["momentum"]) >= int(sim_enemy["momentum"]):
-		preview["next_action"] = "Act again"
-	else:
-		preview["next_action"] = "Enemy acts"
+	preview["next_action"] = _preview_next_action(sim_allies, sim_enemies, sim_actor, round_reset, bool(preview["cast_only"]))
 	preview["summary"] = format_ability_preview(preview)
 	return preview
 
 
+func _preview_target_for(
+	ability: AbilityDefinition,
+	sim_actor: Dictionary,
+	sim_allies: Array,
+	sim_enemies: Array
+) -> Dictionary:
+	if ability.category == AbilityDefinition.Category.OFFENSIVE:
+		var slot := selected_enemy_slot
+		if slot < 0 or slot >= sim_enemies.size() or not _is_living(sim_enemies[slot]):
+			slot = _first_living_slot(sim_enemies)
+		return sim_enemies[slot]
+	var ally_slot := selected_ally_slot
+	if ally_slot < 0 or ally_slot >= sim_allies.size() or not _is_living(sim_allies[ally_slot]):
+		ally_slot = int(sim_actor.get("slot", 0))
+	return sim_allies[ally_slot]
+
+
+func _preview_next_action(
+	sim_allies: Array,
+	sim_enemies: Array,
+	sim_actor: Dictionary,
+	round_reset: bool,
+	cast_only: bool
+) -> String:
+	if _living_count(sim_enemies) <= 0:
+		return "Victory"
+	if _living_count(sim_allies) <= 0:
+		return "Defeat"
+	var next_actor := select_next_actor(sim_allies, sim_enemies)
+	var actor_still_next := str(next_actor.get("side", "")) == str(sim_actor.get("side", "")) \
+		and int(next_actor.get("slot", -1)) == int(sim_actor.get("slot", -2))
+	if cast_only and actor_still_next:
+		return "Spell resolves"
+	if round_reset:
+		return "New Round (+Motive)"
+	if actor_still_next:
+		return "Act again"
+	if str(next_actor.get("side", "")) == "enemy":
+		if allies.size() == 1 and enemies.size() == 1:
+			return "Enemy acts"
+		return str(next_actor.get("name", "Enemy")) + " acts"
+	return str(next_actor.get("name", "Ally")) + " acts"
+
+
 func format_ability_preview(preview: Dictionary) -> String:
 	var parts: Array[String] = [str(preview["ability_name"])]
+	if not str(preview.get("target_name", "")).is_empty() and (allies.size() > 1 or enemies.size() > 1):
+		parts.append("vs " + str(preview["target_name"]))
 	if bool(preview.get("cast_only", false)):
 		parts.append("Cast now")
 		if int(preview.get("damage_total", 0)) > 0 or int(preview.get("overwhelming_hits", 0)) > 0:
@@ -735,13 +1333,13 @@ func _simulate_execute_ability(
 	else:
 		var effects: Array[String] = []
 		if ability.shield_amount > 0:
-			user["shield"] = int(user["shield"]) + ability.shield_amount
+			target["shield"] = int(target["shield"]) + ability.shield_amount
 			effects.append("+%d Shield" % ability.shield_amount)
 		if ability.grit_amount > 0:
-			user["grit"] = ability.grit_amount
+			target["grit"] = ability.grit_amount
 			effects.append("Grit %d" % ability.grit_amount)
 		if ability.ward_amount > 0:
-			user["wards"] = int(user["wards"]) + ability.ward_amount
+			target["wards"] = int(target["wards"]) + ability.ward_amount
 			effects.append("+%d Ward" % ability.ward_amount)
 		preview["effect_text"] = ", ".join(effects)
 		user["momentum"] = int(user["momentum"]) - ability.momentum_cost
@@ -790,6 +1388,20 @@ func _clone_combatant(combatant: Dictionary) -> Dictionary:
 	return clone
 
 
+func _clone_side(side_list: Array) -> Array:
+	var clones: Array = []
+	for combatant in side_list:
+		clones.append(_clone_combatant(combatant))
+	return clones
+
+
+func _find_clone(side_list: Array, original: Dictionary) -> Dictionary:
+	var slot := int(original.get("slot", 0))
+	if slot >= 0 and slot < side_list.size():
+		return side_list[slot]
+	return side_list[0] if not side_list.is_empty() else original
+
+
 func _play_hit_feedback(
 	target: Dictionary,
 	hit_index: int,
@@ -809,6 +1421,7 @@ func _play_hit_feedback(
 
 	var event := {
 		"target_side": str(target.get("side", "")),
+		"target_slot": int(target.get("slot", 0)),
 		"text": popup_text,
 		"overwhelming": overwhelming,
 		"hit_index": hit_index,
@@ -838,6 +1451,8 @@ func _spawn_floating_damage(
 	label.set_meta("overwhelming", overwhelming)
 	label.set_meta("hit_index", hit_index)
 	label.set_meta("warded", warded)
+	label.set_meta("target_side", str(target.get("side", "")))
+	label.set_meta("target_slot", int(target.get("slot", 0)))
 	var font_size := 20 if overwhelming else 12
 	if warded:
 		font_size = 11 if not overwhelming else 14
@@ -853,7 +1468,7 @@ func _spawn_floating_damage(
 	hit_feedback_layer.add_child(label)
 
 	var anchor := _hit_feedback_anchor(target)
-	var stagger := Vector2(float(hit_index) * 28.0 - 16.0, float(hit_index) * -8.0)
+	var stagger := Vector2(float(hit_index) * 18.0 - 10.0, float(hit_index) * -8.0)
 	label.reset_size()
 	label.position = anchor + stagger - label.size * 0.5
 	label.pivot_offset = label.size * 0.5
@@ -878,7 +1493,7 @@ func _flash_target(target: Dictionary, overwhelming: bool) -> void:
 	if portrait == null or card == null:
 		return
 
-	var key := str(target.get("side", "unknown"))
+	var key := _feedback_key(target)
 	if hit_flash_tweens.has(key) and hit_flash_tweens[key] is Tween:
 		var previous: Tween = hit_flash_tweens[key]
 		if previous.is_valid():
@@ -922,7 +1537,8 @@ func _restore_target_visuals(target: Dictionary) -> void:
 		portrait.modulate = _base_portrait_modulate(target)
 		portrait.position = Vector2.ZERO
 	if card != null:
-		card.modulate = Color.WHITE
+		var living := _is_living(target)
+		card.modulate = Color.WHITE if living else Color(0.55, 0.55, 0.55, 0.9)
 
 
 func _hit_feedback_anchor(target: Dictionary) -> Vector2:
@@ -935,15 +1551,35 @@ func _hit_feedback_anchor(target: Dictionary) -> Vector2:
 
 
 func _card_for_target(target: Dictionary) -> PanelContainer:
-	return player_card if str(target.get("side", "")) == "player" else enemy_card
+	var slot := int(target.get("slot", 0))
+	if str(target.get("side", "")) == "player":
+		if slot >= 0 and slot < ally_cards.size():
+			return ally_cards[slot]
+		return player_card
+	if slot >= 0 and slot < enemy_cards.size():
+		return enemy_cards[slot]
+	return enemy_card
 
 
 func _portrait_for_target(target: Dictionary) -> TextureRect:
-	return player_portrait if str(target.get("side", "")) == "player" else enemy_portrait
+	var slot := int(target.get("slot", 0))
+	if str(target.get("side", "")) == "player":
+		if slot >= 0 and slot < ally_portraits.size():
+			return ally_portraits[slot]
+		return player_portrait
+	if slot >= 0 and slot < enemy_portraits.size():
+		return enemy_portraits[slot]
+	return enemy_portrait
 
 
 func _base_portrait_modulate(target: Dictionary) -> Color:
-	return player_portrait_modulate if str(target.get("side", "")) == "player" else enemy_portrait_modulate
+	if not _is_living(target):
+		return Color(0.4, 0.4, 0.4)
+	return _slot_portrait_modulate(str(target.get("side", "")) == "player", int(target.get("slot", 0)))
+
+
+func _feedback_key(target: Dictionary) -> String:
+	return "%s_%d" % [str(target.get("side", "unknown")), int(target.get("slot", 0))]
 
 
 func _set_preview_text(text: String) -> void:
@@ -967,8 +1603,22 @@ func _panel_style(color: Color) -> StyleBoxFlat:
 	style.border_color = Color(0.35, 0.44, 0.36, 1.0)
 	style.set_border_width_all(1)
 	style.set_corner_radius_all(4)
-	style.content_margin_left = 6
-	style.content_margin_right = 6
-	style.content_margin_top = 3
-	style.content_margin_bottom = 3
+	style.content_margin_left = 4
+	style.content_margin_right = 4
+	style.content_margin_top = 2
+	style.content_margin_bottom = 2
+	return style
+
+
+func _card_style(is_player: bool, is_active: bool, is_selected: bool, is_ko: bool) -> StyleBoxFlat:
+	var color := Color(0.11, 0.17, 0.15) if is_player else Color(0.19, 0.12, 0.12)
+	if is_ko:
+		color = Color(0.1, 0.1, 0.1)
+	var style := _panel_style(color)
+	if is_active:
+		style.border_color = Color(0.98, 0.86, 0.42, 1.0)
+		style.set_border_width_all(2)
+	elif is_selected:
+		style.border_color = Color(0.55, 0.82, 1.0, 1.0) if is_player else Color(1.0, 0.55, 0.42, 1.0)
+		style.set_border_width_all(2)
 	return style

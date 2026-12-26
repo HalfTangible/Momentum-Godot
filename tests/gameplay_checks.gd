@@ -117,9 +117,140 @@ func _run_checks() -> void:
 	if not _expect(load("res://scenes/battle.tscn") != null, "The battle scene should load."):
 		return
 
+	if not _run_party_and_multi_combat_checks(battle, game_state):
+		return
+
 	battle.free()
 	print("Gameplay checks passed.")
 	quit()
+
+
+func _run_party_and_multi_combat_checks(battle, game_state) -> bool:
+	game_state.reset_party_to_hero()
+	if not _expect(game_state.get_party_size() == 1
+			and game_state.get_party_member_path(0) == "res://data/characters/hero.tres",
+			"The default party should stay a single Hero for overworld compatibility."):
+		return false
+	if not _expect(game_state.add_party_member("res://data/characters/vanguard.tres")
+			and game_state.add_party_member("res://data/characters/mage.tres")
+			and game_state.add_party_member("res://data/characters/scout.tres")
+			and game_state.get_party_size() == 4,
+			"The party roster should accept up to 4 members."):
+		return false
+	if not _expect(not game_state.add_party_member("res://data/characters/hero.tres"),
+			"The party roster should reject a fifth member."):
+		return false
+	if not _expect(game_state.swap_party_members(0, 3)
+			and game_state.get_party_member_path(0) == "res://data/characters/scout.tres",
+			"Party helpers should swap member slots."):
+		return false
+	if not _expect(game_state.remove_party_member(0) and game_state.get_party_size() == 3,
+			"Party helpers should remove a member without emptying the roster."):
+		return false
+	game_state.set_party([
+		"res://data/characters/hero.tres",
+		"res://data/characters/vanguard.tres",
+		"res://data/characters/mage.tres",
+		"res://data/characters/scout.tres",
+		"res://data/characters/assassin.tres",
+	])
+	if not _expect(game_state.get_party_size() == 4, "set_party should clamp the roster to 4 members."):
+		return false
+	var vanguard_sheet: CharacterSheet = load("res://data/characters/vanguard.tres")
+	var mage_sheet: CharacterSheet = load("res://data/characters/mage.tres")
+	var scout_sheet: CharacterSheet = load("res://data/characters/scout.tres")
+	if not _expect(vanguard_sheet.character_name == "Vanguard" and mage_sheet.character_name == "Mage"
+			and scout_sheet.character_name == "Scout",
+			"Companion sheets should load for Vanguard, Mage, and Scout."):
+		return false
+	if not _expect(vanguard_sheet.max_health > mage_sheet.max_health
+			and scout_sheet.starting_momentum > vanguard_sheet.starting_momentum,
+			"Companion sheets should be distinct enough to test frontline and assassin synergies."):
+		return false
+
+	battle.allies = [
+		_slot_combatant("Hero", 12, "player", 0),
+		_slot_combatant("Vanguard", 8, "player", 1),
+		_slot_combatant("Mage", 12, "player", 2),
+		_slot_combatant("Scout", 18, "player", 3),
+	]
+	battle.enemies = [
+		_slot_combatant("Goblin", 10, "enemy", 0),
+		_slot_combatant("Wolf", 18, "enemy", 1),
+		_slot_combatant("Slime", 7, "enemy", 2),
+		_slot_combatant("Assassin", 16, "enemy", 3),
+	]
+	var first_actor: Dictionary = battle.select_next_actor(battle.allies, battle.enemies)
+	if not _expect(str(first_actor["name"]) == "Scout",
+			"The highest Momentum fighter should act first."):
+		return false
+	battle.allies[3]["momentum"] = 18
+	battle.enemies[1]["momentum"] = 18
+	var tied_actor: Dictionary = battle.select_next_actor(battle.allies, battle.enemies)
+	if not _expect(str(tied_actor["name"]) == "Scout",
+			"Player side should win Momentum ties."):
+		return false
+	battle.allies[0]["momentum"] = 20
+	battle.allies[3]["momentum"] = 20
+	var slot_actor: Dictionary = battle.select_next_actor(battle.allies, battle.enemies)
+	if not _expect(str(slot_actor["name"]) == "Hero",
+			"Tied fighters on the same side should use deterministic slot order."):
+		return false
+
+	battle.enemies[0]["health"] = 0
+	battle.selected_enemy_slot = 0
+	battle._ensure_valid_targets()
+	if not _expect(battle.selected_enemy_slot == 1,
+			"A KO'd target should retarget to the next living enemy slot."):
+		return false
+	if not _expect(not battle.select_enemy_target(0),
+			"KO'd enemies should be excluded from targeting."):
+		return false
+	battle.cycle_enemy_target(1)
+	if not _expect(battle.selected_enemy_slot == 2,
+			"Cycling targets should skip KO'd enemies."):
+		return false
+
+	battle.allies[1]["health"] = 0
+	battle.allies[1]["momentum"] = 0
+	battle.allies[0]["momentum"] = 4
+	battle.allies[2]["momentum"] = 5
+	battle.allies[3]["momentum"] = 6
+	battle.enemies[1]["momentum"] = 0
+	battle.enemies[2]["momentum"] = 3
+	battle.enemies[3]["momentum"] = 4
+	battle.enemies[0]["momentum"] = 9
+	var refreshed: bool = battle._refresh_round_for_sides(battle.allies, battle.enemies)
+	if not _expect(refreshed, "Any single living fighter at 0 Momentum should start a New Round."):
+		return false
+	if not _expect(int(battle.enemies[1]["momentum"]) == 10,
+			"A living fighter at 0 Momentum should receive +Motive on refresh."):
+		return false
+	if not _expect(int(battle.allies[1]["momentum"]) == 0,
+			"KO'd fighters should be excluded from New Round refreshes."):
+		return false
+	if not _expect(int(battle.allies[0]["momentum"]) == 14,
+			"Every living fighter should gain Motive when any living fighter is depleted."):
+		return false
+
+	var shield: AbilityDefinition = load("res://data/abilities/shield.tres")
+	battle.allies[0]["momentum"] = 10
+	battle.allies[2]["shield"] = 0
+	battle.selected_ally_slot = 2
+	battle.active_side = "player"
+	battle.active_slot = 0
+	battle.player_turn = true
+	var shield_target: Dictionary = battle._target_for_ability(battle.allies[0], shield)
+	if not _expect(str(shield_target["name"]) == "Mage",
+			"Defensive skills should be able to target a selected ally."):
+		return false
+	battle._execute_ability(battle.allies[0], shield_target, shield)
+	if not _expect(int(battle.allies[2]["shield"]) == 10,
+			"Shield should apply to the selected ally."):
+		return false
+
+	game_state.reset_party_to_hero()
+	return true
 
 
 func _expect(condition: bool, message: String) -> bool:
@@ -145,3 +276,10 @@ func _combatant(character_name: String, current_momentum: int) -> Dictionary:
 		"abilities": [],
 		"pending_spells": [],
 	}
+
+
+func _slot_combatant(character_name: String, current_momentum: int, side_name: String, slot: int) -> Dictionary:
+	var combatant := _combatant(character_name, current_momentum)
+	combatant["side"] = side_name
+	combatant["slot"] = slot
+	return combatant

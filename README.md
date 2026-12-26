@@ -12,12 +12,13 @@ the editor from `scenes/maps/map_template.tscn`; see `docs/map-painting.md`.
 
 - Move with **WASD** or the **arrow keys**.
 - Walk into a marked forest encounter to start a battle.
-- Choose an ability category and then an ability. The enemy takes turns
-  according to the current Momentum totals.
+- Choose an ability category and then an ability. Click a combatant card, or
+  use **Tab / Q / E**, to pick a target. The highest current Momentum among
+  living fighters acts next.
 - Use **Return to forest** after a battle.
 - Open `scenes/debug/combat_test_room.tscn` and run it with **F6** to start a
-  Quick Test 1v1. Pick a sheet for each side, override starting values, then
-  press **Start Fight**.
+  Quick Test. Configure 1 to 4 slots per side, pick a sheet, override starting
+  values, then press **Start Fight**.
 
 ## Ported gameplay
 
@@ -27,9 +28,16 @@ the editor from `scenes/maps/map_template.tscn`; see `docs/map-painting.md`.
 - The source test combatants' baseline stats: 100 Health, 10 Momentum,
   10 Motive, and 3 Skill.
 - Motive is at least 1, so every fighter recovers Momentum on a round refresh.
-- Momentum-based turn order and round refreshes. An attack overwhelms when
+- A party roster of 1 to 4 members, defaulting to Hero for overworld travel.
+  Companion sheets for Vanguard, Mage, and Scout sit alongside Hero.
+- Momentum-based turn order across up to 4v4 living fighters. The player side
+  wins Momentum ties, then the lowest slot on that side acts. An attack
+  overwhelms when
   `user Momentum + user Skill >= target Momentum + 2 * target Skill`;
   overwhelming damage is doubled.
+- A New Round refresh triggers whenever any single living fighter's Momentum is
+  `<= 0`. Every living fighter gains `+Motive` (still at least 1) and Grit
+  resets to 0. KO'd fighters are excluded from turns, targeting, and refreshes.
 - Multi-hit attacks check Overwhelm for each hit and spend their configured
   Momentum cost per hit. A Ward cancels just one hit and is consumed even when
   that hit belongs to a multi-hit attack.
@@ -47,7 +55,7 @@ the editor from `scenes/maps/map_template.tscn`; see `docs/map-painting.md`.
   hits use larger red numbers, a heavier flash, and a short jolt. Combo hits
   stagger so each number stays readable. Wards pop a **WARD** label.
 - `scenes/debug/combat_test_room.tscn` launches the real battle scene with
-  custom 1v1 starting values for tuning.
+  custom 1v1 to 4v4 starting values for tuning.
 
 The port preserves the prototype's game intent, not the Unity implementation's
 full feature set. Ability effects have been adapted to a compact playable
@@ -62,8 +70,8 @@ ability framework are not reproduced.
 - Unity-only inspectors, custom ability/dialogue editors, ScriptableObject
   authoring tools, and editor tests have no direct Godot counterpart here.
 - The source has a single forest map and a test battle scene, not a finished
-  campaign, party system, progression loop, save system, or complete enemy
-  roster. The Godot project does not claim those features.
+  campaign, progression loop, save system, or complete enemy roster. The Godot
+  project adds a compact 1-4 party roster and 4v4 combat on top of that port.
 - The original test combat has behaviors and turn details that are unfinished
   or inconsistent. The port implements the central Momentum/Overwhelm loop and
   representative test abilities, not bit-for-bit Unity combat parity.
@@ -83,13 +91,13 @@ license terms before redistributing the art outside this project.
 ## Quick Test room
 
 Open `scenes/debug/combat_test_room.tscn` in Redot or Godot and run the current
-scene with **F6**. Choose a character sheet or archetype for the player and
-enemy, including Assassin (high starting Momentum, low Motive) and Bruiser
-(lower starting Momentum, higher Motive). Override Health, Momentum, Skill,
-Motive, Shield, and Wards, then press **Start Fight**. The room launches
-`scenes/battle.tscn`, so the fight uses the live combat rules. After a test
-fight, **Rematch (Same Values)** repeats the same starting numbers and
-**Edit Values** returns to the setup screen.
+scene with **F6**. Use **1v1 Classic**, **2v2 Frontline + Assassin**, or
+**4v4 Full Party**, or add/remove slots yourself. Choose a character sheet for
+each slot, including Hero, Vanguard, Mage, Scout, Assassin, and Bruiser.
+Override Health, Momentum, Skill, Motive, Shield, and Wards, then press
+**Start Fight**. The room launches `scenes/battle.tscn`, so the fight uses the
+live combat rules. After a test fight, **Rematch (Same Values)** repeats the
+same starting numbers and **Edit Values** returns to the setup screen.
 
 ## Validation
 
@@ -118,7 +126,7 @@ Verify battle controls fit the 480×270 logical viewport with:
 godot --headless --path . --script res://tests/ui_layout_checks.gd
 ```
 
-Verify the Quick Test room, rematch overrides, and Overwhelm previews with:
+Verify the Quick Test room, 4v4 rematch overrides, and Overwhelm previews with:
 
 ```text
 godot --headless --path . --script res://tests/combat_test_room_checks.gd
