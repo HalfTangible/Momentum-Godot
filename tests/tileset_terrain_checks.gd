@@ -223,8 +223,8 @@ func _check_world_scene() -> bool:
 			"Opening the overworld should not auto-place props."):
 		return false
 	var props_layer := world.get_node_or_null("Props") as TileMapLayer
-	if not _expect(props_layer != null and props_layer.get_used_cells().is_empty(),
-			"The overworld Props layer should stay empty until trees are painted."):
+	if not _expect(props_layer != null,
+			"The overworld should keep a Props layer for hand-painted trees."):
 		return false
 	if not await _check_water_blocks_player(world, water):
 		return false
