@@ -48,9 +48,14 @@ the editor from `scenes/maps/map_template.tscn`; see `docs/map-painting.md`.
   Combo, Firebolt, Heavy Attack, Shield, Grit, and Ward.
 - Reusable Godot `CharacterSheet` and `AbilityDefinition` resources in `data/`
   drive the Hero and the Goblin, Wolf, Slime, Assassin, and Bruiser profiles.
-- Combat cards show Skill, Motive, and the Momentum needed to Overwhelm. Hover
-  an ability to preview expected damage, Overwhelm, remaining Momentum, and
-  whether you act again, the enemy acts, or a new round begins.
+- Combat cards show Skill, Motive, and the Momentum needed to Overwhelm. Active
+  Shield, Grit, and Ward defenses appear as colored badges with their current
+  values on every ally and enemy card, and hide when that defense is 0. Hover a
+  badge for a short explanation of what it does.
+- Hover an ability to preview expected damage, Overwhelm, remaining Momentum,
+  and whether you act again, the enemy acts, or a new round begins. Attack
+  previews use the same Shield, Ward, and Grit math as live hits, for example
+  `34 dmg -> 12 after Shield` or `Blocked by WARD`.
 - Hits flash the struck combatant and spawn floating damage numbers. Overwhelm
   hits use larger red numbers, a heavier flash, and a short jolt. Combo hits
   stagger so each number stays readable. Wards pop a **WARD** label.
@@ -126,7 +131,8 @@ Verify battle controls fit the 480×270 logical viewport with:
 godot --headless --path . --script res://tests/ui_layout_checks.gd
 ```
 
-Verify the Quick Test room, 4v4 rematch overrides, and Overwhelm previews with:
+Verify the Quick Test room, 4v4 rematch overrides, Overwhelm previews, and
+defense-aware damage previews with:
 
 ```text
 godot --headless --path . --script res://tests/combat_test_room_checks.gd

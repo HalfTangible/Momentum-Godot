@@ -423,6 +423,23 @@ func _run_checks() -> void:
 	if not _expect(int(slot_preview["overwhelming_hits"]) == 1,
 			"Per-slot Overwhelm previews should still apply the Heavy Attack bonus."):
 		return
+	battle.enemies[1]["shield"] = 22
+	battle.enemies[1]["wards"] = 0
+	battle.enemies[1]["grit"] = 0
+	battle.allies[0]["momentum"] = 20
+	var shielded_slot_preview: Dictionary = battle.preview_player_ability(heavy)
+	if not _expect(int(shielded_slot_preview["hp_lost"]) == 12
+			and str(shielded_slot_preview["summary"]).contains("34 dmg -> 12 after Shield"),
+			"Selected-target previews should account for that enemy's Shield."):
+		return
+	battle.enemies[1]["shield"] = 0
+	battle.enemies[1]["wards"] = 1
+	var warded_slot_preview: Dictionary = battle.preview_player_ability(heavy)
+	if not _expect(int(warded_slot_preview["hp_lost"]) == 0
+			and str(warded_slot_preview["summary"]).contains("Blocked by WARD"),
+			"Selected-target previews should report a Ward block on that enemy."):
+		return
+	battle.enemies[1]["wards"] = 0
 
 	battle.allies[0]["momentum"] = 20
 	battle.allies[0]["skill"] = 3

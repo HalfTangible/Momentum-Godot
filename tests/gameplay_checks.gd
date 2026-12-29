@@ -119,6 +119,10 @@ func _run_checks() -> void:
 
 	if not _run_party_and_multi_combat_checks(battle, game_state):
 		return
+	if not _run_defense_preview_checks(battle):
+		return
+	if not await _run_defense_badge_checks():
+		return
 
 	battle.free()
 	print("Gameplay checks passed.")
@@ -251,6 +255,299 @@ func _run_party_and_multi_combat_checks(battle, game_state) -> bool:
 
 	game_state.reset_party_to_hero()
 	return true
+
+
+func _run_defense_preview_checks(battle) -> bool:
+	var heavy: AbilityDefinition = load("res://data/abilities/heavy_attack.tres")
+	var basic: AbilityDefinition = load("res://data/abilities/basic_attack.tres")
+	var combo: AbilityDefinition = load("res://data/abilities/combo.tres")
+	battle.allies = [_slot_combatant("Hero", 20, "player", 0)]
+	battle.enemies = [_slot_combatant("Goblin", 10, "enemy", 0)]
+	battle.allies[0]["skill"] = 3
+	battle.enemies[0]["skill"] = 3
+	battle.enemies[0]["health"] = 100
+	battle.enemies[0]["shield"] = 22
+	battle.enemies[0]["wards"] = 0
+	battle.enemies[0]["grit"] = 0
+	battle.active_side = "player"
+	battle.active_slot = 0
+	battle.player_turn = true
+	battle.selected_enemy_slot = 0
+	var shield_preview: Dictionary = battle.preview_player_ability(heavy)
+	if not _expect(int(shield_preview["damage_total"]) == 34
+			and int(shield_preview["damage_after_defenses"]) == 12
+			and int(shield_preview["hp_lost"]) == 12
+			and int(shield_preview["shield_absorbed"]) == 22,
+			"Heavy Attack preview should show Shield absorbing Overwhelm damage."):
+		return false
+	if not _expect(str(shield_preview["summary"]).contains("34 dmg -> 12 after Shield"),
+			"Shield previews should show incoming damage and the remaining amount after Shield."):
+		return false
+
+	var live_enemy := _slot_combatant("Goblin", 10, "enemy", 0)
+	live_enemy["health"] = 100
+	live_enemy["shield"] = 22
+	battle.allies[0]["momentum"] = 20
+	battle._execute_ability(battle.allies[0], live_enemy, heavy)
+	if not _expect(int(live_enemy["health"]) == 88 and int(live_enemy["shield"]) == 0,
+			"Live Shield resolution should match the defense-aware Heavy Attack preview."):
+		return false
+	if not _expect(100 - int(live_enemy["health"]) == int(shield_preview["hp_lost"]),
+			"Defense-aware previews should match actual HP lost after Shield."):
+		return false
+
+	battle.allies[0]["momentum"] = 10
+	battle.enemies[0]["momentum"] = 10
+	battle.enemies[0]["health"] = 100
+	battle.enemies[0]["shield"] = 0
+	battle.enemies[0]["grit"] = 2
+	battle.enemies[0]["wards"] = 0
+	var grit_preview: Dictionary = battle.preview_player_ability(basic)
+	if not _expect(int(grit_preview["damage_total"]) == 9
+			and int(grit_preview["damage_after_defenses"]) == 7
+			and int(grit_preview["hp_lost"]) == 7
+			and int(grit_preview["grit_reduced"]) == 2,
+			"Basic Attack preview should apply Grit after the incoming hit."):
+		return false
+	if not _expect(str(grit_preview["summary"]).contains("9 dmg -> 7 after Grit"),
+			"Grit previews should show the reduced damage after Grit."):
+		return false
+	live_enemy = _slot_combatant("Goblin", 10, "enemy", 0)
+	live_enemy["health"] = 100
+	live_enemy["grit"] = 2
+	battle.allies[0]["momentum"] = 10
+	battle._execute_ability(battle.allies[0], live_enemy, basic)
+	if not _expect(int(live_enemy["health"]) == 93,
+			"Live Grit resolution should match the defense-aware Basic Attack preview."):
+		return false
+
+	battle.allies[0]["momentum"] = 10
+	battle.enemies[0]["health"] = 100
+	battle.enemies[0]["shield"] = 4
+	battle.enemies[0]["grit"] = 2
+	battle.enemies[0]["wards"] = 0
+	var stacked_preview: Dictionary = battle.preview_player_ability(basic)
+	if not _expect(int(stacked_preview["hp_lost"]) == 3
+			and int(stacked_preview["shield_absorbed"]) == 4
+			and int(stacked_preview["grit_reduced"]) == 2,
+			"Preview should absorb Shield first, then apply Grit to the remainder."):
+		return false
+	if not _expect(str(stacked_preview["summary"]).contains("9 dmg -> 3 after Shield+Grit"),
+			"Stacked defense previews should name Shield and Grit together."):
+		return false
+
+	battle.allies[0]["momentum"] = 26
+	battle.enemies[0]["momentum"] = 20
+	battle.enemies[0]["health"] = 100
+	battle.enemies[0]["shield"] = 0
+	battle.enemies[0]["grit"] = 0
+	battle.enemies[0]["wards"] = 1
+	var ward_preview: Dictionary = battle.preview_player_ability(combo)
+	if not _expect(int(ward_preview["warded_hits"]) == 1 and int(ward_preview["hp_lost"]) == 9,
+			"Combo preview should still match live Ward blocking on one hit."):
+		return false
+	if not _expect(str(ward_preview["summary"]).contains("after WARD"),
+			"Partial Ward previews should say the remaining damage is after WARD."):
+		return false
+
+	battle.allies[0]["momentum"] = 10
+	battle.enemies[0]["momentum"] = 10
+	battle.enemies[0]["wards"] = 1
+	var blocked_preview: Dictionary = battle.preview_player_ability(basic)
+	if not _expect(int(blocked_preview["hp_lost"]) == 0 and int(blocked_preview["warded_hits"]) == 1,
+			"A Ward should preview zero HP loss on a single-hit attack."):
+		return false
+	if not _expect(str(blocked_preview["summary"]).contains("Blocked by WARD"),
+			"A fully warded hit should preview as Blocked by WARD."):
+		return false
+	live_enemy = _slot_combatant("Goblin", 10, "enemy", 0)
+	live_enemy["health"] = 100
+	live_enemy["wards"] = 1
+	battle.allies[0]["momentum"] = 10
+	battle._execute_ability(battle.allies[0], live_enemy, basic)
+	if not _expect(int(live_enemy["health"]) == 100 and int(live_enemy["wards"]) == 0,
+			"Live Ward resolution should match the Blocked by WARD preview."):
+		return false
+	return true
+
+
+func _run_defense_badge_checks() -> bool:
+	var game_state := root.get_node("GameState")
+	game_state.begin_combat_test(_badge_party_setups(), _badge_enemy_setups())
+	await process_frame
+	await process_frame
+	var battle := current_scene
+	if not _expect(battle != null and battle.has_method("defense_badge"),
+			"A Quick Test battle should expose defense badges."):
+		return false
+	if not _expect(battle.allies.size() == 4 and battle.enemies.size() == 4,
+			"Badge checks should run on a 4v4 battle."):
+		return false
+
+	battle.allies[0]["shield"] = 10
+	battle.allies[1]["grit"] = 2
+	battle.allies[2]["wards"] = 2
+	battle.enemies[0]["shield"] = 8
+	battle.enemies[1]["wards"] = 1
+	battle.enemies[2]["grit"] = 2
+	battle.enemies[3]["shield"] = 5
+	battle.enemies[3]["wards"] = 1
+	battle._update_combatant_cards()
+	await process_frame
+
+	if not _expect(_badge_shown(battle, "player", 0, "shield", 10)
+			and _badge_hidden(battle, "player", 0, "grit")
+			and _badge_hidden(battle, "player", 0, "ward"),
+			"An ally Shield badge should show its remaining points and hide empty defenses."):
+		return false
+	if not _expect(_badge_shown(battle, "player", 1, "grit", 2)
+			and _badge_shown(battle, "player", 2, "ward", 2),
+			"Ally Grit and stacked Ward badges should show their current values."):
+		return false
+	if not _expect(_badge_shown(battle, "enemy", 0, "shield", 8)
+			and _badge_shown(battle, "enemy", 1, "ward", 1)
+			and _badge_shown(battle, "enemy", 2, "grit", 2)
+			and _badge_shown(battle, "enemy", 3, "shield", 5)
+			and _badge_shown(battle, "enemy", 3, "ward", 1),
+			"Enemy defense badges should be as visible as ally badges."):
+		return false
+	if not _expect(str(battle.defense_badge("player", 0, "shield").tooltip_text).contains("Shield absorbs")
+			and str(battle.defense_badge("player", 1, "grit").tooltip_text).contains("Grit reduces")
+			and str(battle.defense_badge("enemy", 1, "ward").tooltip_text).contains("Ward cancels"),
+			"Defense badges should explain Shield, Grit, and Ward on hover."):
+		return false
+
+	var basic: AbilityDefinition = load("res://data/abilities/basic_attack.tres")
+	battle.allies[0]["momentum"] = 10
+	battle.enemies[0]["momentum"] = 10
+	battle.enemies[0]["health"] = 100
+	battle.enemies[0]["shield"] = 4
+	battle._execute_ability(battle.allies[0], battle.enemies[0], basic)
+	if not _expect(_badge_hidden(battle, "enemy", 0, "shield"),
+			"A Shield badge should hide when the remaining Shield is consumed to 0."):
+		return false
+
+	battle.enemies[0]["shield"] = 12
+	battle._execute_ability(battle.allies[0], battle.enemies[0], basic)
+	if not _expect(_badge_shown(battle, "enemy", 0, "shield", 3),
+			"A Shield badge should update live as Shield absorbs damage."):
+		return false
+
+	battle.enemies[1]["wards"] = 1
+	battle.enemies[1]["health"] = 100
+	battle.allies[0]["momentum"] = 10
+	battle._execute_ability(battle.allies[0], battle.enemies[1], basic)
+	if not _expect(_badge_hidden(battle, "enemy", 1, "ward"),
+			"A Ward badge should hide after the Ward is broken."):
+		return false
+
+	var shield: AbilityDefinition = load("res://data/abilities/shield.tres")
+	var grit: AbilityDefinition = load("res://data/abilities/grit.tres")
+	var ward: AbilityDefinition = load("res://data/abilities/ward.tres")
+	battle.enemies[2]["health"] = 40
+	battle.enemies[2]["shield"] = 0
+	battle.enemies[2]["grit"] = 0
+	battle.enemies[2]["wards"] = 0
+	battle.enemies[2]["momentum"] = 10
+	battle.log_lines.clear()
+	battle._execute_ability(battle.enemies[2], battle.enemies[2], shield)
+	if not _expect(_badge_shown(battle, "enemy", 2, "shield", 10),
+			"Enemy Shield should appear on the enemy card as soon as it is gained."):
+		return false
+	if not _expect(_log_contains(battle, "Shield"),
+			"The battle log should name Shield when an enemy raises it."):
+		return false
+	battle.log_lines.clear()
+	battle._execute_ability(battle.enemies[2], battle.enemies[2], grit)
+	if not _expect(_badge_shown(battle, "enemy", 2, "grit", 2),
+			"Enemy Grit should appear on the enemy card as soon as it is gained."):
+		return false
+	if not _expect(_log_contains(battle, "Grit"),
+			"The battle log should name Grit when an enemy braces."):
+		return false
+	battle.log_lines.clear()
+	battle._execute_ability(battle.enemies[2], battle.enemies[2], ward)
+	if not _expect(_badge_shown(battle, "enemy", 2, "ward", 1),
+			"Enemy Ward should appear on the enemy card as soon as it is gained."):
+		return false
+	if not _expect(_log_contains(battle, "Ward"),
+			"The battle log should name Ward when an enemy prepares it."):
+		return false
+
+	battle.allies[1]["grit"] = 2
+	battle.allies[1]["momentum"] = 0
+	battle.allies[1]["motive"] = 10
+	battle.allies[0]["momentum"] = 6
+	battle.allies[2]["momentum"] = 6
+	battle.allies[3]["momentum"] = 6
+	battle.enemies[0]["momentum"] = 6
+	battle.enemies[1]["momentum"] = 6
+	battle.enemies[2]["momentum"] = 6
+	battle.enemies[3]["momentum"] = 6
+	battle._finish_action()
+	if not _expect(int(battle.allies[1]["grit"]) == 0 and _badge_hidden(battle, "player", 1, "grit"),
+			"Grit badges should hide when Grit resets on New Round."):
+		return false
+	if not _expect(_badge_shown(battle, "enemy", 2, "shield", 10)
+			and _badge_shown(battle, "enemy", 2, "ward", 1),
+			"Shield and Ward badges should stay visible through a New Round refresh."):
+		return false
+	return true
+
+
+func _badge_shown(battle, side_name: String, slot: int, kind: String, value: int) -> bool:
+	var badge: PanelContainer = battle.defense_badge(side_name, slot, kind)
+	if badge == null or not badge.visible:
+		return false
+	if int(badge.get_meta("defense_value", -1)) != value:
+		return false
+	var label := badge.get_node_or_null("Value") as Label
+	return label != null and label.text.contains(str(value))
+
+
+func _badge_hidden(battle, side_name: String, slot: int, kind: String) -> bool:
+	var badge: PanelContainer = battle.defense_badge(side_name, slot, kind)
+	return badge != null and not badge.visible
+
+
+func _log_contains(battle, needle: String) -> bool:
+	for line in battle.log_lines:
+		if str(line).contains(needle):
+			return true
+	return false
+
+
+func _badge_party_setups() -> Array[Dictionary]:
+	return [
+		_badge_setup("hero", "res://data/characters/hero.tres", "Hero", 22),
+		_badge_setup("vanguard", "res://data/characters/vanguard.tres", "Vanguard", 8),
+		_badge_setup("mage", "res://data/characters/mage.tres", "Mage", 12),
+		_badge_setup("scout", "res://data/characters/scout.tres", "Scout", 18),
+	]
+
+
+func _badge_enemy_setups() -> Array[Dictionary]:
+	return [
+		_badge_setup("goblin", "res://data/characters/goblin.tres", "Goblin", 10),
+		_badge_setup("wolf", "res://data/characters/wolf.tres", "Wolf", 12),
+		_badge_setup("slime", "res://data/characters/slime.tres", "Slime", 8),
+		_badge_setup("assassin", "res://data/characters/assassin.tres", "Assassin", 16),
+	]
+
+
+func _badge_setup(preset: String, path: String, fighter_name: String, momentum: int) -> Dictionary:
+	return {
+		"preset": preset,
+		"sheet_path": path,
+		"name": fighter_name,
+		"max_health": 100,
+		"health": 100,
+		"momentum": momentum,
+		"skill": 3,
+		"motive": 10,
+		"shield": 0,
+		"wards": 0,
+	}
 
 
 func _expect(condition: bool, message: String) -> bool:

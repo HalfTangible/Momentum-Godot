@@ -63,6 +63,14 @@ var ally_overwhelm_labels: Array[Label] = []
 var enemy_overwhelm_labels: Array[Label] = []
 var ally_name_labels: Array[Label] = []
 var enemy_name_labels: Array[Label] = []
+var ally_defense_rows: Array[HFlowContainer] = []
+var enemy_defense_rows: Array[HFlowContainer] = []
+var ally_shield_badges: Array[PanelContainer] = []
+var enemy_shield_badges: Array[PanelContainer] = []
+var ally_grit_badges: Array[PanelContainer] = []
+var enemy_grit_badges: Array[PanelContainer] = []
+var ally_ward_badges: Array[PanelContainer] = []
+var enemy_ward_badges: Array[PanelContainer] = []
 var player_health_bar: ProgressBar
 var enemy_health_bar: ProgressBar
 var player_health_label: Label
@@ -244,7 +252,7 @@ func _build_ui() -> void:
 	layout.name = "BattleLayout"
 	layout.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	layout.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	layout.add_theme_constant_override("separation", 2)
+	layout.add_theme_constant_override("separation", 1)
 	margin.add_child(layout)
 
 	var header := HBoxContainer.new()
@@ -270,6 +278,10 @@ func _build_ui() -> void:
 	enemy_status_labels.clear()
 	enemy_overwhelm_labels.clear()
 	enemy_name_labels.clear()
+	enemy_defense_rows.clear()
+	enemy_shield_badges.clear()
+	enemy_grit_badges.clear()
+	enemy_ward_badges.clear()
 	ally_cards.clear()
 	ally_portraits.clear()
 	ally_health_bars.clear()
@@ -277,6 +289,10 @@ func _build_ui() -> void:
 	ally_status_labels.clear()
 	ally_overwhelm_labels.clear()
 	ally_name_labels.clear()
+	ally_defense_rows.clear()
+	ally_shield_badges.clear()
+	ally_grit_badges.clear()
+	ally_ward_badges.clear()
 
 	if not _is_crowded_layout():
 		var combatants := HBoxContainer.new()
@@ -328,7 +344,7 @@ func _build_ui() -> void:
 
 	var log_panel := PanelContainer.new()
 	log_panel.name = "BattleLog"
-	log_panel.custom_minimum_size = Vector2(0, 28)
+	log_panel.custom_minimum_size = Vector2(0, 20)
 	log_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	log_panel.add_theme_stylebox_override("panel", _panel_style(Color(0.09, 0.14, 0.12)))
 	layout.add_child(log_panel)
@@ -337,7 +353,7 @@ func _build_ui() -> void:
 	log_label.fit_content = false
 	log_label.scroll_following = true
 	log_label.scroll_active = true
-	log_label.custom_minimum_size = Vector2(0, 28)
+	log_label.custom_minimum_size = Vector2(0, 20)
 	log_label.add_theme_font_size_override("normal_font_size", 9)
 	log_label.add_theme_color_override("default_color", Color(0.86, 0.9, 0.84))
 	log_panel.add_child(log_label)
@@ -350,15 +366,15 @@ func _build_ui() -> void:
 	preview_label = Label.new()
 	preview_label.name = "PreviewText"
 	preview_label.text = "Hover an ability to preview damage, Overwhelm, and turn order."
-	preview_label.autowrap_mode = TextServer.AUTOWRAP_OFF
-	preview_label.clip_text = true
+	preview_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	preview_label.clip_text = false
 	preview_label.add_theme_font_size_override("font_size", 9)
 	preview_label.add_theme_color_override("font_color", Color(0.84, 0.9, 0.78))
 	preview_panel.add_child(preview_label)
 
 	var command_panel := PanelContainer.new()
 	command_panel.name = "AbilityMenu"
-	command_panel.custom_minimum_size = Vector2(0, 64 if _is_crowded_layout() else 84)
+	command_panel.custom_minimum_size = Vector2(0, 56 if _is_crowded_layout() else 84)
 	command_panel.add_theme_stylebox_override("panel", _panel_style(Color(0.09, 0.14, 0.12)))
 	layout.add_child(command_panel)
 	command_row = HFlowContainer.new()
@@ -445,6 +461,8 @@ func _make_combatant_card(combatant: Dictionary, is_player: bool, slot: int) -> 
 	status_label.clip_text = true
 	status_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stats.add_child(status_label)
+	var defense_row := _make_defense_badge_row()
+	stats.add_child(defense_row)
 
 	if is_player:
 		ally_cards.append(card)
@@ -454,6 +472,10 @@ func _make_combatant_card(combatant: Dictionary, is_player: bool, slot: int) -> 
 		ally_status_labels.append(status_label)
 		ally_overwhelm_labels.append(overwhelm_label)
 		ally_name_labels.append(name_label)
+		ally_defense_rows.append(defense_row)
+		ally_shield_badges.append(defense_row.get_node("ShieldBadge"))
+		ally_grit_badges.append(defense_row.get_node("GritBadge"))
+		ally_ward_badges.append(defense_row.get_node("WardBadge"))
 		if slot == 0:
 			player_card = card
 			player_portrait = portrait
@@ -470,6 +492,10 @@ func _make_combatant_card(combatant: Dictionary, is_player: bool, slot: int) -> 
 		enemy_status_labels.append(status_label)
 		enemy_overwhelm_labels.append(overwhelm_label)
 		enemy_name_labels.append(name_label)
+		enemy_defense_rows.append(defense_row)
+		enemy_shield_badges.append(defense_row.get_node("ShieldBadge"))
+		enemy_grit_badges.append(defense_row.get_node("GritBadge"))
+		enemy_ward_badges.append(defense_row.get_node("WardBadge"))
 		if slot == 0:
 			enemy_card = card
 			enemy_portrait = portrait
@@ -479,6 +505,62 @@ func _make_combatant_card(combatant: Dictionary, is_player: bool, slot: int) -> 
 			enemy_overwhelm_label = overwhelm_label
 			enemy_portrait_modulate = portrait.modulate
 	return card
+
+
+func _make_defense_badge_row() -> HFlowContainer:
+	var row := HFlowContainer.new()
+	row.name = "DefenseBadges"
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("h_separation", 2)
+	row.add_theme_constant_override("v_separation", 1)
+	row.custom_minimum_size = Vector2(0, 11)
+	row.visible = true
+	row.add_child(_make_defense_badge(
+		"ShieldBadge",
+		"shield",
+		Color(0.1, 0.28, 0.38),
+		Color(0.62, 0.88, 1.0)
+	))
+	row.add_child(_make_defense_badge(
+		"GritBadge",
+		"grit",
+		Color(0.36, 0.26, 0.08),
+		Color(1.0, 0.84, 0.42)
+	))
+	row.add_child(_make_defense_badge(
+		"WardBadge",
+		"ward",
+		Color(0.28, 0.16, 0.38),
+		Color(0.86, 0.72, 1.0)
+	))
+	return row
+
+
+func _make_defense_badge(badge_name: String, kind: String, bg: Color, fg: Color) -> PanelContainer:
+	var badge := PanelContainer.new()
+	badge.name = badge_name
+	badge.visible = false
+	badge.mouse_filter = Control.MOUSE_FILTER_PASS
+	badge.mouse_default_cursor_shape = Control.CURSOR_HELP
+	badge.set_meta("defense_kind", kind)
+	badge.set_meta("defense_value", 0)
+	var style := StyleBoxFlat.new()
+	style.bg_color = bg
+	style.border_color = fg
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(3)
+	style.content_margin_left = 3
+	style.content_margin_right = 3
+	style.content_margin_top = 0
+	style.content_margin_bottom = 0
+	badge.add_theme_stylebox_override("panel", style)
+	var label := Label.new()
+	label.name = "Value"
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.add_theme_font_size_override("font_size", 7)
+	label.add_theme_color_override("font_color", fg)
+	badge.add_child(label)
+	return badge
 
 
 func _is_crowded_layout() -> bool:
@@ -894,22 +976,25 @@ func _execute_ability(
 	if ability.shield_amount > 0:
 		target["shield"] = int(target["shield"]) + ability.shield_amount
 		if target == user or str(target.get("name", "")) == str(user.get("name", "")):
-			_add_log(user["name"] + " gains " + str(ability.shield_amount) + " shield.")
+			_add_log(user["name"] + " gains " + str(ability.shield_amount) + " Shield.")
 		else:
 			_add_log(user["name"] + " shields " + str(target["name"]) + " for "
-				+ str(ability.shield_amount) + ".")
+				+ str(ability.shield_amount) + " Shield.")
 	if ability.grit_amount > 0:
 		target["grit"] = ability.grit_amount
 		if target == user or str(target.get("name", "")) == str(user.get("name", "")):
-			_add_log(user["name"] + " braces against the next round of attacks.")
+			_add_log(user["name"] + " braces with Grit " + str(ability.grit_amount)
+				+ " against the next round of attacks.")
 		else:
-			_add_log(user["name"] + " braces " + str(target["name"]) + " against the next round of attacks.")
+			_add_log(user["name"] + " braces " + str(target["name"]) + " with Grit "
+				+ str(ability.grit_amount) + " against the next round of attacks.")
 	if ability.ward_amount > 0:
 		target["wards"] = int(target["wards"]) + ability.ward_amount
 		if target == user or str(target.get("name", "")) == str(user.get("name", "")):
-			_add_log(user["name"] + " prepares " + str(ability.ward_amount) + " ward.")
+			_add_log(user["name"] + " prepares " + str(ability.ward_amount) + " Ward.")
 		else:
-			_add_log(user["name"] + " wards " + str(target["name"]) + ".")
+			_add_log(user["name"] + " wards " + str(target["name"]) + " with "
+				+ str(ability.ward_amount) + " Ward.")
 
 	if pay_momentum and not ability.momentum_cost_per_hit:
 		user["momentum"] = int(user["momentum"]) - ability.momentum_cost
@@ -929,7 +1014,7 @@ func overwhelm_threshold(attacker: Dictionary, defender: Dictionary) -> int:
 func _apply_damage(target: Dictionary, incoming_damage: int) -> void:
 	if int(target["wards"]) > 0:
 		target["wards"] = int(target["wards"]) - 1
-		_add_log(target["name"] + "'s ward cancels a hit.")
+		_add_log(target["name"] + "'s Ward cancels a hit.")
 		return
 
 	var damage := incoming_damage
@@ -1059,6 +1144,10 @@ func _update_combatant_cards() -> void:
 			ally_overwhelm_labels,
 			ally_name_labels,
 			ally_portraits,
+			ally_defense_rows,
+			ally_shield_badges,
+			ally_grit_badges,
+			ally_ward_badges,
 			index,
 			true,
 			selected_enemy
@@ -1073,6 +1162,10 @@ func _update_combatant_cards() -> void:
 			enemy_overwhelm_labels,
 			enemy_name_labels,
 			enemy_portraits,
+			enemy_defense_rows,
+			enemy_shield_badges,
+			enemy_grit_badges,
+			enemy_ward_badges,
 			index,
 			false,
 			selected_ally
@@ -1099,6 +1192,10 @@ func _update_one_card(
 	overwhelm_labels: Array[Label],
 	name_labels: Array[Label],
 	portraits: Array[TextureRect],
+	defense_rows: Array[HFlowContainer],
+	shield_badges: Array[PanelContainer],
+	grit_badges: Array[PanelContainer],
+	ward_badges: Array[PanelContainer],
 	index: int,
 	is_player: bool,
 	overwhelm_target: Dictionary
@@ -1124,6 +1221,15 @@ func _update_one_card(
 	if portraits[index] != null:
 		portraits[index].modulate = Color(0.4, 0.4, 0.4) if not living \
 			else _slot_portrait_modulate(is_player, index)
+	_update_defense_badges(
+		combatant,
+		defense_rows,
+		shield_badges,
+		grit_badges,
+		ward_badges,
+		index,
+		living
+	)
 	if not living or overwhelm_target.is_empty() or not _is_living(overwhelm_target):
 		overwhelm_labels[index].text = "KO" if not living else ""
 		overwhelm_labels[index].add_theme_color_override("font_color", Color(0.7, 0.7, 0.7))
@@ -1155,16 +1261,84 @@ func _update_overwhelm_label(label: Label, attacker: Dictionary, defender: Dicti
 
 
 func _status_text(combatant: Dictionary) -> String:
-	var text := "Mom %d  Sk %d  Mot %d" % [
+	return "Mom %d  Sk %d  Mot %d" % [
 		combatant["momentum"], combatant["skill"], combatant["motive"]
 	]
-	if int(combatant["shield"]) > 0:
-		text += "  Sh %d" % combatant["shield"]
-	if int(combatant["wards"]) > 0:
-		text += "  Wd %d" % combatant["wards"]
-	if int(combatant["grit"]) > 0:
-		text += "  Grit %d" % combatant["grit"]
-	return text
+
+
+func _update_defense_badges(
+	combatant: Dictionary,
+	defense_rows: Array[HFlowContainer],
+	shield_badges: Array[PanelContainer],
+	grit_badges: Array[PanelContainer],
+	ward_badges: Array[PanelContainer],
+	index: int,
+	living: bool
+) -> void:
+	if index >= defense_rows.size():
+		return
+	var shield := int(combatant.get("shield", 0))
+	var grit := int(combatant.get("grit", 0))
+	var wards := int(combatant.get("wards", 0))
+	_set_defense_badge(shield_badges[index], "shield", shield, living and shield > 0)
+	_set_defense_badge(grit_badges[index], "grit", grit, living and grit > 0)
+	_set_defense_badge(ward_badges[index], "ward", wards, living and wards > 0)
+	defense_rows[index].visible = true
+	defense_rows[index].modulate = Color.WHITE if living else Color(0.7, 0.7, 0.7)
+
+
+func _set_defense_badge(badge: PanelContainer, kind: String, value: int, shown: bool) -> void:
+	if badge == null:
+		return
+	badge.visible = shown
+	badge.set_meta("defense_kind", kind)
+	badge.set_meta("defense_value", value if shown else 0)
+	var label := badge.get_node_or_null("Value") as Label
+	if label != null:
+		label.text = _defense_badge_label(kind, value)
+	badge.tooltip_text = _defense_badge_tooltip(kind, value)
+
+
+func _defense_badge_label(kind: String, value: int) -> String:
+	match kind:
+		"shield":
+			return ("Sh %d" if _is_crowded_layout() else "Shield %d") % value
+		"grit":
+			return "Grit %d" % value
+		"ward":
+			if _is_crowded_layout():
+				return "Wd %d" % value
+			return "Ward %d" % value if value != 1 else "Ward"
+		_:
+			return str(value)
+
+
+func _defense_badge_tooltip(kind: String, value: int) -> String:
+	match kind:
+		"shield":
+			return "Shield absorbs incoming damage before Health. Remaining: %d." % value
+		"grit":
+			return "Grit reduces each incoming hit by %d (minimum 1) until the next round." % value
+		"ward":
+			if value == 1:
+				return "Ward cancels the next individual hit, then breaks."
+			return "Wards cancel incoming hits one at a time. Remaining: %d." % value
+		_:
+			return ""
+
+
+func defense_badge(side_name: String, slot: int, kind: String) -> PanelContainer:
+	var badges: Array[PanelContainer] = []
+	match kind:
+		"shield":
+			badges = ally_shield_badges if side_name == "player" else enemy_shield_badges
+		"grit":
+			badges = ally_grit_badges if side_name == "player" else enemy_grit_badges
+		"ward":
+			badges = ally_ward_badges if side_name == "player" else enemy_ward_badges
+	if slot < 0 or slot >= badges.size():
+		return null
+	return badges[slot]
 
 
 func _preview_ability(ability: AbilityDefinition) -> void:
@@ -1187,6 +1361,10 @@ func preview_player_ability(ability: AbilityDefinition) -> Dictionary:
 		"normal_hits": 0,
 		"warded_hits": 0,
 		"hit_damages": [],
+		"hit_results": [],
+		"shield_absorbed": 0,
+		"grit_reduced": 0,
+		"damage_after_defenses": 0,
 		"cast_only": false,
 		"cast_momentum": int(sim_actor["momentum"]),
 		"player_momentum_before": int(sim_actor["momentum"]),
@@ -1296,15 +1474,28 @@ func format_ability_preview(preview: Dictionary) -> String:
 
 func _damage_preview_text(preview: Dictionary) -> String:
 	var hit_damages: Array = preview.get("hit_damages", [])
+	var hit_results: Array = preview.get("hit_results", [])
 	var damage_text := ""
-	if hit_damages.size() > 1:
-		var bits: PackedStringArray = []
-		for value in hit_damages:
-			bits.append(str(value))
-		damage_text = "+".join(bits) + " dmg"
+	var incoming_text := _join_preview_values(hit_damages) if hit_damages.size() > 1 \
+		else str(preview["damage_total"])
+	var after_total := int(preview.get("damage_after_defenses", preview.get("hp_lost", 0)))
+	var all_warded := hit_damages.size() > 0 \
+		and int(preview.get("warded_hits", 0)) == hit_damages.size()
+	if all_warded:
+		damage_text = "Blocked by WARD"
+	elif _preview_used_defenses(preview):
+		var after_text := incoming_text
+		if hit_results.size() > 1:
+			var after_bits: PackedStringArray = []
+			for result in hit_results:
+				after_bits.append(str(int(result.get("remaining", 0))))
+			after_text = "+".join(after_bits)
+		else:
+			after_text = str(after_total)
+		damage_text = incoming_text + " dmg -> " + after_text + " after " + _preview_defense_reason(preview)
 	else:
-		damage_text = str(preview["damage_total"]) + " dmg"
-	if int(preview.get("hp_lost", 0)) != int(preview.get("damage_total", 0)):
+		damage_text = incoming_text + " dmg"
+	if not all_warded and int(preview.get("hp_lost", 0)) != after_total:
 		damage_text += " (%d HP)" % int(preview["hp_lost"])
 	var overwhelming_hits := int(preview.get("overwhelming_hits", 0))
 	var total_hits := hit_damages.size()
@@ -1312,9 +1503,33 @@ func _damage_preview_text(preview: Dictionary) -> String:
 		damage_text += "  OVERWHELM (2×)"
 	elif overwhelming_hits > 0:
 		damage_text += "  OVERWHELM on %d/%d hits" % [overwhelming_hits, total_hits]
-	if int(preview.get("warded_hits", 0)) > 0:
-		damage_text += "  Ward blocks %d" % int(preview["warded_hits"])
+	if int(preview.get("warded_hits", 0)) > 0 and not all_warded:
+		damage_text += "  WARD blocks %d" % int(preview["warded_hits"])
 	return damage_text
+
+
+func _join_preview_values(values: Array) -> String:
+	var bits: PackedStringArray = []
+	for value in values:
+		bits.append(str(value))
+	return "+".join(bits)
+
+
+func _preview_used_defenses(preview: Dictionary) -> bool:
+	return int(preview.get("warded_hits", 0)) > 0 \
+		or int(preview.get("shield_absorbed", 0)) > 0 \
+		or int(preview.get("grit_reduced", 0)) > 0
+
+
+func _preview_defense_reason(preview: Dictionary) -> String:
+	var reasons: PackedStringArray = []
+	if int(preview.get("warded_hits", 0)) > 0:
+		reasons.append("WARD")
+	if int(preview.get("shield_absorbed", 0)) > 0:
+		reasons.append("Shield")
+	if int(preview.get("grit_reduced", 0)) > 0:
+		reasons.append("Grit")
+	return "+".join(reasons)
 
 
 func _simulate_execute_ability(
@@ -1364,15 +1579,61 @@ func _accumulate_hit_preview(
 		else:
 			preview["normal_hits"] = int(preview["normal_hits"]) + 1
 		var wards_before := int(target["wards"])
+		var shield_before := int(target["shield"])
+		var grit_before := int(target["grit"])
 		var health_before := int(target["health"])
 		_apply_damage(target, damage)
-		preview["hp_lost"] = int(preview["hp_lost"]) + (health_before - int(target["health"]))
+		var hp_lost := health_before - int(target["health"])
+		preview["hp_lost"] = int(preview["hp_lost"]) + hp_lost
+		var hit_result := _hit_defense_result(
+			damage,
+			wards_before,
+			shield_before,
+			grit_before,
+			int(target["shield"]),
+			hp_lost
+		)
+		preview["hit_results"].append(hit_result)
+		preview["shield_absorbed"] = int(preview["shield_absorbed"]) + int(hit_result["shield_absorbed"])
+		preview["grit_reduced"] = int(preview["grit_reduced"]) + int(hit_result["grit_reduced"])
+		preview["damage_after_defenses"] = int(preview["damage_after_defenses"]) + int(hit_result["remaining"])
 		if wards_before > 0:
 			preview["warded_hits"] = int(preview["warded_hits"]) + 1
 		if pay_momentum and ability.momentum_cost_per_hit:
 			user["momentum"] = int(user["momentum"]) - ability.momentum_cost
 	if pay_momentum and not ability.momentum_cost_per_hit:
 		user["momentum"] = int(user["momentum"]) - ability.momentum_cost
+
+
+func _hit_defense_result(
+	incoming_damage: int,
+	wards_before: int,
+	shield_before: int,
+	grit_before: int,
+	shield_after: int,
+	hp_lost: int
+) -> Dictionary:
+	var result := {
+		"incoming": incoming_damage,
+		"warded": wards_before > 0,
+		"shield_absorbed": 0,
+		"grit_reduced": 0,
+		"remaining": 0,
+		"hp_lost": hp_lost,
+	}
+	if wards_before > 0:
+		return result
+	var absorbed := maxi(0, shield_before - shield_after)
+	var after_shield := incoming_damage - absorbed
+	var remaining := after_shield
+	var grit_cut := 0
+	if after_shield > 0 and grit_before > 0:
+		remaining = maxi(1, after_shield - grit_before)
+		grit_cut = after_shield - remaining
+	result["shield_absorbed"] = absorbed
+	result["grit_reduced"] = grit_cut
+	result["remaining"] = remaining
+	return result
 
 
 func _normalize_combatant_motive(combatant: Dictionary) -> void:
