@@ -123,6 +123,8 @@ func _run_checks() -> void:
 		return
 	if not await _run_defense_badge_checks():
 		return
+	if not _run_pass_checks(battle):
+		return
 
 	battle.free()
 	print("Gameplay checks passed.")
@@ -530,14 +532,110 @@ func _run_defense_badge_checks() -> bool:
 	if not _expect(battle._choose_enemy_ability(battle.enemies[3]) == null,
 			"Enemy AI should not fall back to Ward after skipping it on an already-warded fighter."):
 		return false
-	battle._pass_enemy_turn(battle.enemies[3])
-	if not _expect(int(battle.enemies[3]["momentum"]) == 11 and int(battle.enemies[3]["wards"]) == 1,
-			"A warded enemy with no usable ability should pass and spend Momentum instead of stalling."):
-		return false
 	battle.enemies[3]["wards"] = 0
 	var open_options: Array = battle.enemy_ability_options(battle.enemies[3])
 	if not _expect(open_options.size() == 1 and open_options[0] == ward,
 			"Enemy AI should still consider Ward when the enemy is not warded."):
+		return false
+	return true
+
+
+func _run_pass_checks(battle) -> bool:
+	battle.allies = [
+		_slot_combatant("Hero", 24, "player", 0),
+		_slot_combatant("Vanguard", 8, "player", 1),
+	]
+	battle.enemies = [
+		_slot_combatant("Goblin", 10, "enemy", 0),
+		_slot_combatant("Assassin", 12, "enemy", 1),
+	]
+	if not _expect(battle.pass_momentum_after(battle.allies[0], battle.allies, battle.enemies) == 11,
+			"Passing should set Momentum to one below the highest other living fighter."):
+		return false
+	battle.allies[0]["momentum"] = 12
+	battle.enemies[1]["momentum"] = 12
+	if not _expect(battle.pass_momentum_after(battle.allies[0], battle.allies, battle.enemies) == 11,
+			"A pass on a Momentum tie should still drop the passer just below the tied fighter."):
+		return false
+	battle.allies[0]["momentum"] = 9
+	battle.enemies[1]["momentum"] = 12
+	if not _expect(battle.pass_momentum_after(battle.allies[0], battle.allies, battle.enemies) == 9,
+			"Passing should never raise Momentum."):
+		return false
+
+	battle.allies[0]["momentum"] = 24
+	battle.allies[0]["motive"] = 10
+	battle.allies[1]["momentum"] = 8
+	battle.allies[1]["motive"] = 10
+	battle.enemies[0]["momentum"] = 10
+	battle.enemies[0]["motive"] = 10
+	battle.enemies[1]["momentum"] = 12
+	battle.enemies[1]["motive"] = 10
+	battle.active_side = "player"
+	battle.active_slot = 0
+	battle.player_turn = true
+	var pass_preview: Dictionary = battle.preview_player_pass()
+	if not _expect(int(pass_preview["momentum_before"]) == 24 and int(pass_preview["momentum_after"]) == 11,
+			"Pass preview should show the Momentum drop from the pass rule."):
+		return false
+	if not _expect(str(pass_preview["next_action"]) == "Assassin acts",
+			"Pass preview should name the fighter who acts next."):
+		return false
+	if not _expect(str(pass_preview["summary"]) == "Pass: Mom 24 -> 11  ·  Assassin acts",
+			"Pass preview text should match the requested Mom and next-actor format."):
+		return false
+
+	battle.log_lines.clear()
+	battle._apply_pass(battle.allies[0])
+	if not _expect(int(battle.allies[0]["momentum"]) == 11,
+			"Applying a pass should use the same Momentum math as the preview."):
+		return false
+	if not _expect(_log_contains(battle, "Hero passes (Mom 24 -> 11)"),
+			"The battle log should record a pass and the Momentum change."):
+		return false
+	var next_after_pass: Dictionary = battle.select_next_actor(battle.allies, battle.enemies)
+	if not _expect(str(next_after_pass.get("name", "")) == "Assassin",
+			"After a pass, the next highest living fighter should act."):
+		return false
+
+	battle.allies[0]["momentum"] = 5
+	battle.allies[0]["motive"] = 10
+	battle.allies[1]["momentum"] = 1
+	battle.allies[1]["motive"] = 4
+	battle.enemies[0]["momentum"] = 1
+	battle.enemies[0]["motive"] = 6
+	battle.enemies[1]["momentum"] = 1
+	battle.enemies[1]["motive"] = 3
+	battle.active_side = "player"
+	battle.active_slot = 0
+	battle.player_turn = true
+	var round_preview: Dictionary = battle.preview_player_pass()
+	if not _expect(int(round_preview["momentum_after"]) == 0
+			and str(round_preview["next_action"]) == "New Round (+Motive)",
+			"A pass preview that drops Momentum to 0 should report New Round."):
+		return false
+	battle._apply_pass(battle.allies[0])
+	if not _expect(int(battle.allies[0]["momentum"]) == 0,
+			"Passing against a next-highest Momentum of 1 should drop the passer to 0."):
+		return false
+	var refreshed: bool = battle._refresh_round_for_sides(battle.allies, battle.enemies)
+	if not _expect(refreshed and int(battle.allies[0]["momentum"]) == 10
+			and int(battle.enemies[0]["momentum"]) == 7,
+			"A pass that drops Momentum to 0 should trigger the normal New Round refresh."):
+		return false
+
+	battle.enemies[1]["abilities"] = [load("res://data/abilities/ward.tres")]
+	battle.enemies[1]["wards"] = 1
+	battle.enemies[1]["momentum"] = 18
+	battle.allies[0]["momentum"] = 9
+	battle.allies[1]["momentum"] = 7
+	battle.enemies[0]["momentum"] = 6
+	if not _expect(battle._choose_enemy_ability(battle.enemies[1]) == null,
+			"A warded enemy whose only ability is Ward should have no usable ability."):
+		return false
+	battle._apply_pass(battle.enemies[1])
+	if not _expect(int(battle.enemies[1]["momentum"]) == 8 and int(battle.enemies[1]["wards"]) == 1,
+			"The enemy AI fallback should use the same pass rule instead of spending 1 Momentum."):
 		return false
 	return true
 

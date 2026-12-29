@@ -714,6 +714,12 @@ func _show_categories() -> void:
 		var button := _make_button(category["name"], Vector2(100, 26))
 		button.pressed.connect(_show_category_abilities.bind(category["value"]))
 		command_row.add_child(button)
+	var pass_button := _make_button("Pass", Vector2(72, 26))
+	pass_button.name = "PassButton"
+	pass_button.pressed.connect(_select_pass)
+	pass_button.mouse_entered.connect(_preview_pass)
+	pass_button.focus_entered.connect(_preview_pass)
+	command_row.add_child(pass_button)
 	if GameState.combat_test_mode:
 		var edit_live := _make_button("Edit Values", Vector2(92, 26))
 		edit_live.pressed.connect(_edit_test_values)
@@ -756,6 +762,16 @@ func _make_button(text: String, minimum_size: Vector2) -> Button:
 	button.custom_minimum_size = minimum_size
 	button.add_theme_font_size_override("font_size", 11)
 	return button
+
+
+func _select_pass() -> void:
+	if not player_turn or battle_over:
+		return
+	player_turn = false
+	_apply_pass(_active_combatant())
+	_finish_action()
+	if not _check_battle_end():
+		_advance_until_player_turn()
 
 
 func _select_ability(ability: AbilityDefinition) -> void:
@@ -843,7 +859,7 @@ func _advance_until_player_turn() -> void:
 			continue
 		var ability: AbilityDefinition = _choose_enemy_ability(actor)
 		if ability == null:
-			_pass_enemy_turn(actor)
+			_apply_pass(actor)
 			_finish_action()
 			continue
 		var target := _target_for_ability(actor, ability)
@@ -889,9 +905,73 @@ func _choose_enemy_ability(actor: Dictionary) -> AbilityDefinition:
 	return options.pick_random()
 
 
-func _pass_enemy_turn(actor: Dictionary) -> void:
-	actor["momentum"] = int(actor.get("momentum", 0)) - 1
-	_add_log(str(actor.get("name", "Enemy")) + " holds, with no usable ability.")
+func pass_momentum_after(actor: Dictionary, sim_allies: Array, sim_enemies: Array) -> int:
+	var current := int(actor.get("momentum", 0))
+	var next_highest := _highest_other_living_momentum(actor, sim_allies, sim_enemies)
+	if next_highest == -9999:
+		return current
+	return mini(current, next_highest - 1)
+
+
+func _highest_other_living_momentum(actor: Dictionary, sim_allies: Array, sim_enemies: Array) -> int:
+	var best := -9999
+	for combatant in sim_allies:
+		if not _is_living(combatant) or _is_same_fighter(combatant, actor):
+			continue
+		best = maxi(best, int(combatant.get("momentum", 0)))
+	for combatant in sim_enemies:
+		if not _is_living(combatant) or _is_same_fighter(combatant, actor):
+			continue
+		best = maxi(best, int(combatant.get("momentum", 0)))
+	return best
+
+
+func _is_same_fighter(left: Dictionary, right: Dictionary) -> bool:
+	return str(left.get("side", "")) == str(right.get("side", "")) \
+		and int(left.get("slot", -1)) == int(right.get("slot", -2))
+
+
+func _apply_pass(actor: Dictionary) -> void:
+	var before := int(actor.get("momentum", 0))
+	actor["momentum"] = pass_momentum_after(actor, allies, enemies)
+	_add_log("%s passes (Mom %d -> %d)" % [
+		str(actor.get("name", "Fighter")),
+		before,
+		int(actor["momentum"]),
+	])
+
+
+func _preview_pass() -> void:
+	_set_preview_text(format_pass_preview(preview_player_pass()))
+
+
+func preview_player_pass() -> Dictionary:
+	var actor := _active_combatant() if player_turn or active_side == "player" else player
+	if not _is_living(actor):
+		actor = player
+	var sim_allies := _clone_side(allies)
+	var sim_enemies := _clone_side(enemies)
+	var sim_actor := _find_clone(sim_allies, actor)
+	var before := int(sim_actor.get("momentum", 0))
+	sim_actor["momentum"] = pass_momentum_after(sim_actor, sim_allies, sim_enemies)
+	var after := int(sim_actor["momentum"])
+	var round_reset := _refresh_round_for_sides(sim_allies, sim_enemies)
+	var preview := {
+		"momentum_before": before,
+		"momentum_after": after,
+		"round_reset": round_reset,
+		"next_action": _preview_next_action(sim_allies, sim_enemies, sim_actor, round_reset, false),
+	}
+	preview["summary"] = format_pass_preview(preview)
+	return preview
+
+
+func format_pass_preview(preview: Dictionary) -> String:
+	return "Pass: Mom %d -> %d  ·  %s" % [
+		int(preview.get("momentum_before", 0)),
+		int(preview.get("momentum_after", 0)),
+		str(preview.get("next_action", "")),
+	]
 
 
 func enemy_ability_options(actor: Dictionary) -> Array[AbilityDefinition]:

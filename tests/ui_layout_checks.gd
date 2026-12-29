@@ -30,6 +30,10 @@ func _run_checks() -> void:
 		if not _expect(viewport_rect.encloses(button.get_global_rect()),
 				button.text + " should be visible inside the viewport."):
 			return
+	var pass_button: Button = ability_buttons.get_node_or_null("PassButton")
+	if not _expect(pass_button != null and pass_button.text == "Pass",
+			"The player ability bar should include a Pass button."):
+		return
 
 	battle._show_category_abilities(AbilityDefinition.Category.OFFENSIVE)
 	await process_frame

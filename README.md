@@ -12,9 +12,10 @@ the editor from `scenes/maps/map_template.tscn`; see `docs/map-painting.md`.
 
 - Move with **WASD** or the **arrow keys**.
 - Walk into a marked forest encounter to start a battle.
-- Choose an ability category and then an ability. Click a combatant card, or
-  use **Tab / Q / E**, to pick a target. The highest current Momentum among
-  living fighters acts next.
+- Choose an ability category and then an ability, or press **Pass**. Click a
+  combatant card, or use **Tab / Q / E**, to pick a target. The highest current
+  Momentum among living fighters acts next. Passing sets Momentum to one below
+  the highest other living fighter, without raising it.
 - Use **Return to forest** after a battle.
 - Open `scenes/debug/combat_test_room.tscn` and run it with **F6** to start a
   Quick Test. Configure 1 to 4 slots per side, pick a sheet, override starting
@@ -55,7 +56,8 @@ the editor from `scenes/maps/map_template.tscn`; see `docs/map-painting.md`.
 - Hover an ability to preview expected damage, Overwhelm, remaining Momentum,
   and whether you act again, the enemy acts, or a new round begins. Attack
   previews use the same Shield, Ward, and Grit math as live hits, for example
-  `34 dmg -> 12 after Shield` or `Blocked by WARD`.
+  `34 dmg -> 12 after Shield` or `Blocked by WARD`. Hover Pass to preview the
+  Momentum drop and who acts next.
 - Hits flash the struck combatant and spawn floating damage numbers. Overwhelm
   hits use larger red numbers, a heavier flash, and a short jolt. Combo hits
   stagger so each number stays readable. Wards pop a **WARD** label.
