@@ -295,7 +295,15 @@ func _on_encounter_body_entered(body: Node2D, encounter_id: String) -> void:
 		return
 
 	var enemy_options: Array[String] = ["Goblin", "Wolf", "Slime"]
+	GameState.encounter_position = _encounter_marker_position(encounter_id, body.global_position)
 	GameState.begin_battle(enemy_options.pick_random(), encounter_id, body.global_position)
+
+
+func _encounter_marker_position(encounter_id: String, fallback: Vector2) -> Vector2:
+	for child in get_children():
+		if child is Area2D and str(child.get_meta("encounter_id", "")) == encounter_id:
+			return child.global_position
+	return fallback
 
 
 func start_overworld_battle() -> void:

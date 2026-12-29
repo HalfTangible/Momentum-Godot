@@ -62,7 +62,7 @@ func _run_checks() -> void:
 	if not _expect(battle.ally_battlers.size() == 1 and battle.enemy_battlers.size() == 1,
 			"A default battle should spawn one battler per side."):
 		return
-	var ally_hp: ProgressBar = battle.ally_battlers[0].get_node("HeadHud/HpBar")
+	var ally_hp: ProgressBar = battle.ally_battlers[0].hp_bar
 	if not _expect(ally_hp != null, "Each battler should have an HP bar above their head."):
 		return
 
@@ -111,7 +111,7 @@ func _run_checks() -> void:
 	await process_frame
 	await process_frame
 	for battler in party_battle.ally_battlers + party_battle.enemy_battlers:
-		var stat_label: Label = battler.get_node("HeadHud/StatLine")
+		var stat_label: Label = battler.stat_label
 		if not _expect(stat_label != null and stat_label.visible,
 				"Debug stat lines should be visible above battlers by default."):
 			return
@@ -124,6 +124,80 @@ func _run_checks() -> void:
 			return
 	if not _expect(viewport_rect.encloses(party_menu.get_global_rect()),
 			"The 4v4 ability menu should stay inside the viewport after status icons appear."):
+		return
+
+	if current_scene != null:
+		current_scene.queue_free()
+		await process_frame
+	game_state.combat_test_mode = false
+	game_state.pending_world_battle = false
+	game_state.set_party([
+		"res://data/characters/hero.tres",
+		"res://data/characters/vanguard.tres",
+		"res://data/characters/mage.tres",
+		"res://data/characters/scout.tres",
+	])
+	var world: Node = load("res://scenes/world.tscn").instantiate()
+	root.add_child(world)
+	current_scene = world
+	await process_frame
+	await process_frame
+	var player: CharacterBody2D = world.get_node("Player")
+	game_state.encounter_position = Vector2.ZERO
+	game_state.begin_party_battle(["Goblin", "Wolf", "Slime", "Assassin"], "forest_edge", player.global_position)
+	await process_frame
+	await process_frame
+	await process_frame
+	var encounter_battle = game_state.current_battle()
+	if not _expect(encounter_battle != null and encounter_battle.ally_battlers.size() == 4,
+			"A 4v4 overworld encounter should spawn for the layout check."):
+		return
+	if encounter_battle.has_method("_fit_camera_to_formation"):
+		encounter_battle._fit_camera_to_formation()
+	if encounter_battle.has_method("_sync_overheads"):
+		encounter_battle._sync_overheads()
+	await process_frame
+	var top_strip: Control = encounter_battle.find_child("TurnOrderStrip", true, false)
+	var preview_bar: Control = encounter_battle.find_child("AbilityPreview", true, false)
+	var bottom_menu: Control = encounter_battle.find_child("AbilityMenu", true, false)
+	var canvas_xform: Transform2D = root.get_viewport().get_canvas_transform()
+	var overhead_rects: Array[Rect2] = []
+	var visible_arrows := 0
+	for battler in encounter_battle.ally_battlers + encounter_battle.enemy_battlers:
+		if battler.has_method("sync_overhead_to_screen"):
+			battler.sync_overhead_to_screen(canvas_xform)
+		var overhead: Control = battler.overhead_group() if battler.has_method("overhead_group") else battler.find_child("OverheadGroup", true, false)
+		if not _expect(overhead != null, str(battler.name) + " should expose an overhead group."):
+			return
+		var head_screen: Vector2 = canvas_xform * battler.head_world_position()
+		var overhead_rect: Rect2 = overhead.get_global_rect()
+		var overhead_center_x := overhead_rect.position.x + overhead_rect.size.x * 0.5
+		if not _expect(absf(overhead_center_x - head_screen.x) <= 10.0
+				and overhead_rect.end.y <= head_screen.y + 6.0
+				and head_screen.y - overhead_rect.end.y <= 18.0,
+				str(battler.name) + " overhead group should sit directly above that battler's head."):
+			return
+		var feet_screen: Vector2 = canvas_xform * battler.global_position
+		if not _expect(feet_screen.y >= top_strip.get_global_rect().end.y
+				and feet_screen.y <= preview_bar.get_global_rect().position.y
+				and overhead_rect.position.y >= top_strip.get_global_rect().end.y - 1.0
+				and overhead_rect.end.y <= preview_bar.get_global_rect().position.y + 1.0
+				and overhead_rect.end.y <= bottom_menu.get_global_rect().position.y,
+				str(battler.name) + " and its overhead group should stay between the turn strip and bottom UI."):
+			return
+		for other in overhead_rects:
+			if not _expect(not other.intersects(overhead_rect),
+					str(battler.name) + " overhead group should not overlap another battler's labels."):
+				return
+		overhead_rects.append(overhead_rect)
+		if battler.target_arrow != null and battler.target_arrow.visible:
+			visible_arrows += 1
+	if not _expect(visible_arrows == 1,
+			"A 4v4 encounter should show only one target arrow over the selected target."):
+		return
+	var fill_rect: ColorRect = encounter_battle.ally_battlers[0].hp_fill
+	if not _expect(fill_rect != null and fill_rect.visible and fill_rect.color.g > 0.6 and fill_rect.size.x > 40.0,
+			"A full HP bar should use a clearly visible green fill."):
 		return
 
 	print("UI layout checks passed.")
@@ -169,7 +243,7 @@ func _status_fits(label: Label, status_text: String) -> bool:
 	var font := label.get_theme_font("font")
 	var font_size := label.get_theme_font_size("font_size")
 	var text_width := font.get_string_size(status_text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-	return _expect(text_width <= maxf(label.size.x, 80.0) + 0.5,
+	return _expect(text_width <= maxf(label.size.x, 60.0) + 0.5,
 			"4v4 stat text should show Momentum, Skill, Grit, and Motive without clipping: " + status_text)
 
 

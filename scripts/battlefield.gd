@@ -7,16 +7,17 @@ const MAP_SIZE := Vector2i(40, 24)
 const QUICK_TEST_CELL := Vector2i(12, 12)
 const ALLY_OFFSETS: Array[Vector2i] = [
 	Vector2i(-2, 0),
-	Vector2i(-3, -2),
-	Vector2i(-3, 2),
-	Vector2i(-5, 0),
+	Vector2i(-4, -1),
+	Vector2i(-4, 1),
+	Vector2i(-6, 0),
 ]
 const ENEMY_OFFSETS: Array[Vector2i] = [
 	Vector2i(2, 0),
-	Vector2i(3, -2),
-	Vector2i(3, 2),
-	Vector2i(5, 0),
+	Vector2i(4, -1),
+	Vector2i(4, 1),
+	Vector2i(6, 0),
 ]
+const MIN_BATTLER_SEPARATION := 2
 
 
 static func tile_center(cell: Vector2i) -> Vector2:
@@ -44,6 +45,8 @@ static func is_walkable(world: Node, cell: Vector2i) -> bool:
 	var water := world.get_node_or_null("Water") as TileMapLayer
 	if water != null and water.get_cell_source_id(cell) != -1:
 		return false
+	if _cell_has_prop(world, cell):
+		return false
 	for child in world.get_children():
 		var layer := child as TileMapLayer
 		if layer == null:
@@ -54,7 +57,7 @@ static func is_walkable(world: Node, cell: Vector2i) -> bool:
 
 
 static func nearest_walkable(world: Node, preferred: Vector2i, taken: Dictionary) -> Vector2i:
-	if is_walkable(world, preferred) and not taken.has(preferred):
+	if is_walkable(world, preferred) and not taken.has(preferred) and _far_enough(preferred, taken):
 		return preferred
 	var size := map_size_for(world)
 	var queue: Array[Vector2i] = [preferred]
@@ -73,8 +76,13 @@ static func nearest_walkable(world: Node, preferred: Vector2i, taken: Dictionary
 			if next.x < 0 or next.y < 0 or next.x >= size.x or next.y >= size.y:
 				continue
 			queue.append(next)
-			if is_walkable(world, next) and not taken.has(next):
+			if is_walkable(world, next) and not taken.has(next) and _far_enough(next, taken):
 				return next
+	# If spacing cannot be satisfied, still prefer any free walkable cell.
+	for cell in seen.keys():
+		var candidate: Vector2i = cell
+		if is_walkable(world, candidate) and not taken.has(candidate):
+			return candidate
 	return preferred
 
 
@@ -97,6 +105,23 @@ static func formation_cells(world: Node, encounter_cell: Vector2i, ally_count: i
 		"enemies": enemies,
 		"encounter": encounter_cell,
 	}
+
+
+static func _cell_has_prop(world: Node, cell: Vector2i) -> bool:
+	var props := world.get_node_or_null("Props") as TileMapLayer
+	if props != null and props.get_cell_source_id(cell) != -1:
+		return true
+	return false
+
+
+static func _far_enough(cell: Vector2i, taken: Dictionary) -> bool:
+	for occupied in taken.keys():
+		var other: Vector2i = occupied
+		if absi(cell.x - other.x) + absi(cell.y - other.y) < MIN_BATTLER_SEPARATION:
+			return false
+		if Vector2(cell).distance_to(Vector2(other)) < float(MIN_BATTLER_SEPARATION):
+			return false
+	return true
 
 
 static func _layer_blocks_cell(layer: TileMapLayer, cell: Vector2i) -> bool:

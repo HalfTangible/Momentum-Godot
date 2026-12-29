@@ -28,6 +28,7 @@ var previous_camera: Camera2D
 var overworld_player: CharacterBody2D
 var player_was_visible := true
 var player_process_mode := Node.PROCESS_MODE_INHERIT
+const PLAY_AREA := Rect2(8, 24, 464, 186)
 
 
 func _ready() -> void:
@@ -89,7 +90,61 @@ func command_button_names() -> PackedStringArray:
 
 func open_command_group(group: String) -> void:
 	command_group = group
+	targeting_ally = group == "defend"
 	_refresh_commands()
+	_refresh_presentation()
+
+
+func _process(_delta: float) -> void:
+	_sync_overheads()
+
+
+func _encounter_cell_from_world() -> Vector2i:
+	if host_world == null:
+		return Vector2i(9, 11)
+	for child in host_world.get_children():
+		if child is Area2D and str(child.get_meta("encounter_id", "")) == GameState.active_encounter_id:
+			return Battlefield.world_to_cell(child.global_position)
+	return Vector2i(9, 11)
+
+
+func _sync_overheads() -> void:
+	var viewport := get_viewport()
+	if viewport == null:
+		return
+	var canvas_xform := viewport.get_canvas_transform()
+	for battler in ally_battlers + enemy_battlers:
+		if battler != null and battler.has_method("sync_overhead_to_screen"):
+			battler.sync_overhead_to_screen(canvas_xform)
+
+
+func _fit_camera_to_formation() -> void:
+	if battle_camera == null or (ally_battlers.is_empty() and enemy_battlers.is_empty()):
+		return
+	var min_pos := Vector2(INF, INF)
+	var max_pos := Vector2(-INF, -INF)
+	for battler in ally_battlers + enemy_battlers:
+		if battler == null:
+			continue
+		var feet: Vector2 = battler.global_position
+		var head: Vector2 = battler.head_world_position() if battler.has_method("head_world_position") else feet + Vector2(0, -58)
+		min_pos.x = minf(min_pos.x, feet.x - 8.0)
+		max_pos.x = maxf(max_pos.x, feet.x + 8.0)
+		min_pos.y = minf(min_pos.y, head.y)
+		max_pos.y = maxf(max_pos.y, feet.y + 10.0)
+	var span := max_pos - min_pos
+	if span.x <= 1.0 or span.y <= 1.0:
+		return
+	var overhead_pad := 38.0
+	var zoom := clampf(minf(
+		(PLAY_AREA.size.x - 64.0) / span.x,
+		(PLAY_AREA.size.y - overhead_pad) / span.y
+	), 0.55, 1.05)
+	battle_camera.zoom = Vector2(zoom, zoom)
+	var viewport_center := Vector2(240, 135)
+	var play_center := PLAY_AREA.position + PLAY_AREA.size * 0.5
+	var formation_center := (min_pos + max_pos) * 0.5
+	battle_camera.position = formation_center - (play_center - viewport_center) / zoom
 
 
 func _setup_battlefield_host() -> void:
@@ -106,6 +161,10 @@ func _setup_battlefield_host() -> void:
 
 	if GameState.combat_test_mode:
 		encounter_cell = Battlefield.QUICK_TEST_CELL
+	elif GameState.encounter_position != Vector2.ZERO:
+		encounter_cell = Battlefield.world_to_cell(GameState.encounter_position)
+	elif not GameState.active_encounter_id.is_empty() and host_world != null:
+		encounter_cell = _encounter_cell_from_world()
 	elif GameState.return_position != Vector2.ZERO:
 		encounter_cell = Battlefield.world_to_cell(GameState.return_position)
 	else:
@@ -138,8 +197,8 @@ func _pause_overworld() -> void:
 
 	battle_camera = Camera2D.new()
 	battle_camera.name = "BattleCamera"
-	battle_camera.position = Battlefield.tile_center(encounter_cell) + Vector2(0, -28)
-	battle_camera.zoom = Vector2(0.78, 0.78)
+	battle_camera.position = Battlefield.tile_center(encounter_cell)
+	battle_camera.zoom = Vector2(0.72, 0.72)
 	var world_size := Vector2(Battlefield.map_size_for(host_world) * Battlefield.TILE_SIZE)
 	battle_camera.limit_left = 0
 	battle_camera.limit_top = 0
@@ -276,6 +335,8 @@ func _refresh_presentation() -> void:
 		_refresh_battler(allies[index], ally_battlers[index], true)
 	for index in range(enemies.size()):
 		_refresh_battler(enemies[index], enemy_battlers[index], false)
+	_fit_camera_to_formation()
+	_sync_overheads()
 	_refresh_turn_strip()
 	_refresh_ability_button_states()
 	_present_log()
@@ -382,6 +443,9 @@ func _make_battler(combatant: Dictionary, is_player: bool, slot: int, cell: Vect
 	host_world.add_child(battler)
 	battler.position = Battlefield.tile_center(cell)
 	battler.setup(combatant, is_player, slot)
+	var hud_root := hud_layer.get_node_or_null("BattleRoot") as Control
+	if hud_root != null and battler.has_method("attach_overhead"):
+		battler.attach_overhead(hud_root)
 	battler.clicked.connect(_on_battler_clicked)
 	return battler
 
@@ -398,13 +462,13 @@ func _refresh_battler(combatant: Dictionary, battler: Node2D, is_player: bool) -
 		coverer_name = str(_coverer_of(combatant).get("name", "ally"))
 	var is_active := _is_living(combatant) and str(combatant.get("side", "")) == active_side \
 		and int(combatant.get("slot", -1)) == active_slot
-	var is_targeted := _is_living(combatant) and (
-		(is_player and int(combatant.get("slot", -1)) == selected_ally_slot)
-		or (not is_player and int(combatant.get("slot", -1)) == selected_enemy_slot)
-	)
+	var is_targeted := false
+	if _is_living(combatant):
+		if targeting_ally:
+			is_targeted = is_player and int(combatant.get("slot", -1)) == selected_ally_slot
+		else:
+			is_targeted = (not is_player) and int(combatant.get("slot", -1)) == selected_enemy_slot
 	battler.refresh(combatant, is_active, is_targeted, show_debug_stats, coverer_name)
-	if battle_camera != null and battler.has_method("set_hud_scale"):
-		battler.set_hud_scale(battle_camera.zoom.x)
 
 
 func _refresh_turn_strip() -> void:
@@ -429,8 +493,10 @@ func _on_battler_clicked(side_name: String, slot: int) -> void:
 	if battle_over or not player_turn:
 		return
 	if side_name == "player":
+		targeting_ally = true
 		select_ally_target(slot)
 	else:
+		targeting_ally = false
 		select_enemy_target(slot)
 
 
@@ -545,6 +611,10 @@ func _battler_for(side_name: String, slot: int) -> Node2D:
 func _clear_battlers() -> void:
 	for battler in ally_battlers + enemy_battlers:
 		if battler != null and is_instance_valid(battler):
+			if battler.has_method("overhead_group"):
+				var overhead: Control = battler.overhead_group()
+				if overhead != null and is_instance_valid(overhead):
+					overhead.queue_free()
 			battler.queue_free()
 	ally_battlers.clear()
 	enemy_battlers.clear()

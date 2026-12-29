@@ -1156,7 +1156,7 @@ func _run_battlefield_presentation_checks() -> bool:
 	battle.allies[0]["health"] = 80
 	battle._update_combatant_cards()
 	await process_frame
-	var hp_bar: ProgressBar = battle.ally_battlers[0].get_node("HeadHud/HpBar")
+	var hp_bar: ProgressBar = battle.ally_battlers[0].hp_bar
 	if not _expect(hp_bar != null and int(hp_bar.value) == 80,
 			"HP bars above battlers should update with Health."):
 		return false

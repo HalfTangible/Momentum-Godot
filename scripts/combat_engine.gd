@@ -63,6 +63,7 @@ var selected_ally_slot := 0
 var active_side := "player"
 var active_slot := 0
 var advancing_turns := false
+var targeting_ally := false
 
 
 func _ready() -> void:
@@ -244,6 +245,7 @@ func select_enemy_target(slot: int) -> bool:
 	if not _is_living(enemies[slot]):
 		return false
 	selected_enemy_slot = slot
+	targeting_ally = false
 	_refresh_presentation()
 	return true
 
@@ -254,17 +256,20 @@ func select_ally_target(slot: int) -> bool:
 	if not _is_living(allies[slot]):
 		return false
 	selected_ally_slot = slot
+	targeting_ally = true
 	_refresh_presentation()
 	return true
 
 
 func cycle_enemy_target(direction: int = 1) -> void:
 	selected_enemy_slot = _next_living_slot(enemies, selected_enemy_slot, direction)
+	targeting_ally = false
 	_refresh_presentation()
 
 
 func cycle_ally_target(direction: int = 1) -> void:
 	selected_ally_slot = _next_living_slot(allies, selected_ally_slot, direction)
+	targeting_ally = true
 	_refresh_presentation()
 
 

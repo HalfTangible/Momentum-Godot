@@ -3,7 +3,9 @@ extends Node2D
 const IDLE_SHEET: Texture2D = preload("res://assets/characters/idle_sheet.png")
 const FRAME_SIZE := 64
 const IDLE_FRAME_COUNT := 12
-const SPRITE_SCALE := 2.15
+const SPRITE_SCALE := 1.55
+const HEAD_OFFSET := Vector2(0, -58)
+const OVERHEAD_SIZE := Vector2(60, 34)
 const Battlefield := preload("res://scripts/battlefield.gd")
 
 signal clicked(side_name: String, slot: int)
@@ -13,6 +15,8 @@ var slot := 0
 var show_debug_stats := true
 var sprite: AnimatedSprite2D
 var hp_bar: ProgressBar
+var hp_fill: ColorRect
+var hp_back: ColorRect
 var hp_label: Label
 var name_label: Label
 var stat_label: Label
@@ -31,7 +35,7 @@ var ko_played := false
 var base_modulate := Color.WHITE
 var flash_tween: Tween
 var bounce_time := 0.0
-var hud_scale := 1.0
+var overhead_root: Control
 
 
 func setup(combatant: Dictionary, is_player: bool, slot_index: int) -> void:
@@ -47,21 +51,29 @@ func setup(combatant: Dictionary, is_player: bool, slot_index: int) -> void:
 func _process(delta: float) -> void:
 	if target_arrow != null and target_arrow.visible:
 		bounce_time += delta * 8.0
-		target_arrow.position.y = (-108.0 * hud_scale) + sin(bounce_time) * 4.0
+		target_arrow.position.y = -78.0 + sin(bounce_time) * 3.0
 
 
-func set_hud_scale(zoom: float) -> void:
-	hud_scale = 1.0 / maxf(zoom, 0.4)
-	var hud := get_node_or_null("HeadHud") as Control
-	if hud != null:
-		hud.scale = Vector2(hud_scale, hud_scale)
-		hud.position = Vector2(-40.0 * hud_scale, -118.0 * hud_scale)
-	if status_row != null:
-		status_row.scale = Vector2(hud_scale, hud_scale)
-		status_row.position = Vector2(-36.0 * hud_scale, -130.0 * hud_scale)
-	if target_arrow != null:
-		target_arrow.scale = Vector2(hud_scale, hud_scale)
-		target_arrow.position = Vector2(0, -108.0 * hud_scale)
+func head_world_position() -> Vector2:
+	return global_position + HEAD_OFFSET
+
+
+func overhead_group() -> Control:
+	return overhead_root
+
+
+func attach_overhead(host: Control) -> void:
+	if overhead_root == null or host == null:
+		return
+	if overhead_root.get_parent() != host:
+		overhead_root.reparent(host)
+
+
+func sync_overhead_to_screen(canvas_xform: Transform2D) -> void:
+	if overhead_root == null:
+		return
+	var head_screen: Vector2 = canvas_xform * head_world_position()
+	overhead_root.position = head_screen - Vector2(OVERHEAD_SIZE.x * 0.5, OVERHEAD_SIZE.y + 2.0)
 
 
 func refresh(
@@ -76,6 +88,7 @@ func refresh(
 	name_label.text = str(combatant.get("name", "Fighter"))
 	hp_bar.max_value = maxi(1, int(combatant.get("max_health", 1)))
 	hp_bar.value = maxi(0, int(combatant.get("health", 0)))
+	_update_hp_fill_color()
 	hp_label.text = "%d/%d" % [int(combatant.get("health", 0)), int(combatant.get("max_health", 0))]
 	stat_label.visible = debug_stats and living
 	stat_label.text = _stat_text(combatant)
@@ -109,12 +122,12 @@ func flash(overwhelming: bool) -> void:
 		flash_tween.tween_property(sprite, "modulate", base_modulate, 0.08)
 	flash_tween.tween_callback(func() -> void:
 		sprite.modulate = base_modulate
-		sprite.position = Vector2(0, -28)
+		sprite.position = Vector2(0, -20)
 	)
 
 
 func feedback_anchor() -> Vector2:
-	return global_position + Vector2(0, -78)
+	return head_world_position()
 
 
 func status_icon(kind: String) -> PanelContainer:
@@ -156,7 +169,7 @@ func _build_nodes() -> void:
 	sprite.name = "Sprite"
 	sprite.sprite_frames = _build_sprite_frames()
 	sprite.scale = Vector2(SPRITE_SCALE, SPRITE_SCALE)
-	sprite.position = Vector2(0, -28)
+	sprite.position = Vector2(0, -20)
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(sprite)
 
@@ -167,47 +180,71 @@ func _build_nodes() -> void:
 	var shape := RectangleShape2D.new()
 	shape.size = Vector2(36, 52)
 	collision.shape = shape
-	collision.position = Vector2(0, -32)
+	collision.position = Vector2(0, -22)
 	click_area.add_child(collision)
 	click_area.input_event.connect(_on_click_area_input)
 	add_child(click_area)
 
+	overhead_root = Control.new()
+	overhead_root.name = "OverheadGroup"
+	overhead_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overhead_root.size = OVERHEAD_SIZE
+	add_child(overhead_root)
+
 	var hud := Control.new()
 	hud.name = "HeadHud"
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hud.position = Vector2(-40, -118)
-	hud.size = Vector2(80, 36)
-	add_child(hud)
+	hud.position = Vector2(0, 10)
+	hud.size = Vector2(60, 26)
+	overhead_root.add_child(hud)
 
 	name_label = _make_label("Name", 8, Color(0.96, 0.96, 0.9))
 	name_label.position = Vector2(0, 0)
-	name_label.size = Vector2(80, 10)
+	name_label.size = Vector2(60, 9)
+	name_label.add_theme_font_size_override("font_size", 7)
 	hud.add_child(name_label)
 
 	stat_label = _make_label("StatLine", 7, Color(0.82, 0.9, 0.74))
 	stat_label.position = Vector2(0, 9)
-	stat_label.size = Vector2(80, 9)
+	stat_label.size = Vector2(60, 8)
+	stat_label.add_theme_font_size_override("font_size", 6)
 	stat_label.clip_text = false
 	hud.add_child(stat_label)
 
+	hp_back = ColorRect.new()
+	hp_back.name = "HpBack"
+	hp_back.position = Vector2(4, 17)
+	hp_back.size = Vector2(52, 7)
+	hp_back.color = Color(0.08, 0.1, 0.09, 0.95)
+	hp_back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(hp_back)
+	hp_fill = ColorRect.new()
+	hp_fill.name = "HpFill"
+	hp_fill.position = Vector2(5, 18)
+	hp_fill.size = Vector2(50, 5)
+	hp_fill.color = Color(0.28, 0.82, 0.38)
+	hp_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(hp_fill)
 	hp_bar = ProgressBar.new()
 	hp_bar.name = "HpBar"
 	hp_bar.show_percentage = false
-	hp_bar.position = Vector2(12, 19)
-	hp_bar.size = Vector2(56, 5)
+	hp_bar.position = Vector2(4, 17)
+	hp_bar.size = Vector2(52, 7)
+	hp_bar.modulate = Color(1, 1, 1, 0)
 	hp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(hp_bar)
 
 	hp_label = _make_label("HpText", 6, Color(0.9, 0.92, 0.86))
-	hp_label.position = Vector2(0, 24)
-	hp_label.size = Vector2(80, 8)
+	hp_label.position = Vector2(0, 25)
+	hp_label.size = Vector2(74, 8)
+	hp_label.visible = false
 	hud.add_child(hp_label)
 
 	status_row = HBoxContainer.new()
 	status_row.name = "StatusIcons"
-	status_row.position = Vector2(-36, -130)
+	status_row.position = Vector2(2, 0)
 	status_row.add_theme_constant_override("separation", 1)
-	add_child(status_row)
+	overhead_root.add_child(status_row)
 	shield_badge = _make_badge("ShieldBadge", "shield", Color(0.1, 0.28, 0.38), Color(0.62, 0.88, 1.0))
 	grit_badge = _make_badge("GritBadge", "grit", Color(0.36, 0.26, 0.08), Color(1.0, 0.84, 0.42))
 	ward_badge = _make_badge("WardBadge", "ward", Color(0.28, 0.16, 0.38), Color(0.86, 0.72, 1.0))
@@ -218,26 +255,26 @@ func _build_nodes() -> void:
 	status_row.add_child(cover_badge)
 
 	cast_label = _make_label("CastMarker", 7, Color(1.0, 0.78, 0.42))
-	cast_label.position = Vector2(-46, -142)
-	cast_label.size = Vector2(92, 10)
+	cast_label.position = Vector2(-8, -12)
+	cast_label.size = Vector2(90, 10)
 	cast_label.visible = false
-	add_child(cast_label)
+	overhead_root.add_child(cast_label)
 
 	targeted_label = _make_label("TargetMarker", 7, Color(1.0, 0.55, 0.48))
-	targeted_label.position = Vector2(-46, -152)
-	targeted_label.size = Vector2(92, 10)
+	targeted_label.position = Vector2(-8, -22)
+	targeted_label.size = Vector2(90, 10)
 	targeted_label.visible = false
-	add_child(targeted_label)
+	overhead_root.add_child(targeted_label)
 
 	target_arrow = Polygon2D.new()
 	target_arrow.name = "TargetArrow"
 	target_arrow.polygon = PackedVector2Array([
-		Vector2(-12, -16),
-		Vector2(12, -16),
-		Vector2(0, 6),
+		Vector2(-7, -10),
+		Vector2(7, -10),
+		Vector2(0, 3),
 	])
 	target_arrow.color = Color(1.0, 0.92, 0.18, 1.0)
-	target_arrow.position = Vector2(0, -108)
+	target_arrow.position = Vector2(0, -78)
 	target_arrow.z_index = 4
 	target_arrow.visible = false
 	add_child(target_arrow)
@@ -324,12 +361,27 @@ func _jolt(progress: float) -> void:
 	if sprite == null:
 		return
 	var strength := 3.0 * (1.0 - progress)
-	sprite.position = Vector2(sin(progress * TAU * 3.0) * strength, -28.0)
+	sprite.position = Vector2(sin(progress * TAU * 3.0) * strength, -20.0)
 
 
 func _on_click_area_input(_viewport: Node, event: InputEvent, _shape_idx: int) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		clicked.emit(side_name, slot)
+
+
+func _update_hp_fill_color() -> void:
+	var ratio := 0.0
+	if hp_bar.max_value > 0.0:
+		ratio = clampf(hp_bar.value / hp_bar.max_value, 0.0, 1.0)
+	var fill := Color(0.28, 0.82, 0.38)
+	if ratio <= 0.3:
+		fill = Color(0.9, 0.28, 0.24)
+	elif ratio <= 0.6:
+		fill = Color(0.95, 0.78, 0.22)
+	if hp_fill != null:
+		hp_fill.color = fill
+		hp_fill.size.x = 50.0 * ratio
+		hp_fill.visible = ratio > 0.0
 
 
 func _stat_text(combatant: Dictionary) -> String:

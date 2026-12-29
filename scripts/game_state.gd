@@ -22,6 +22,7 @@ var combat_test_enemy_setups: Array[Dictionary] = []
 var party_sheet_paths: Array[String] = [DEFAULT_PARTY_PATH]
 var pending_world_battle := false
 var active_battle: Node = null
+var encounter_position := Vector2.ZERO
 
 
 func begin_battle(enemy_name: String, encounter_id: String, player_position: Vector2) -> void:
