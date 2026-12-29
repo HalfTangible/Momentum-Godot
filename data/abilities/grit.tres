@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 ability_name = "Grit"
-description = "Reduce each incoming damage hit by 2 until the next round."
+description = "Raise the Momentum needed to Overwhelm you until the next round."
 category = 1
 momentum_cost = 3
 grit_amount = 2

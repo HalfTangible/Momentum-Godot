@@ -22,6 +22,8 @@ func create_runtime_combatant() -> Dictionary:
 		"shield": 0,
 		"wards": 0,
 		"grit": 0,
+		"covered_by_side": "",
+		"covered_by_slot": -1,
 		"abilities": abilities.duplicate(),
 		"pending_spells": [],
 	}

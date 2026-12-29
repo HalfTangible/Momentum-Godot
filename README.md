@@ -34,19 +34,28 @@ the editor from `scenes/maps/map_template.tscn`; see `docs/map-painting.md`.
 - Momentum-based turn order across up to 4v4 living fighters. The player side
   wins Momentum ties, then the lowest slot on that side acts. An attack
   overwhelms when
-  `user Momentum + user Skill >= target Momentum + 2 * target Skill`;
-  overwhelming damage is doubled.
+  `user Momentum + user Skill >= target Momentum + 2 * target Skill + target Grit`;
+  overwhelming damage is doubled. Grit raises that threshold until New Round.
 - A New Round refresh triggers whenever any single living fighter's Momentum is
   `<= 0`. Every living fighter gains `+Motive` (still at least 1) and Grit
   resets to 0. KO'd fighters are excluded from turns, targeting, and refreshes.
 - Multi-hit attacks check Overwhelm for each hit and spend their configured
-  Momentum cost per hit. A Ward is on or off: it cancels the next hit, then
-  turns off. A fighter who is already warded cannot gain a second Ward.
+  Momentum cost per hit. A Ward is on or off: it cancels the next hit, drains
+  2 Momentum from the attacker, then turns off. A fighter who is already warded
+  cannot gain a second Ward.
+- Shield absorbs damage before Health. If a damaging hit leaves any Shield
+  standing, that Shield recovers 1 afterward, never above its value before the
+  hit. Multi-hit moves apply this recovery after each hit that left the Shield
+  standing.
+- Cover redirects the next single-target attack aimed at a chosen ally onto the
+  covering fighter. Cover lasts until it triggers or until the coverer's next
+  turn, whichever comes first.
 - Delayed spells pay their cost when cast, then resolve at the caster's next
   turn using the Momentum value recorded at casting. Resolving a spell uses up
-  that turn.
+  that turn. Cards mark the caster (`Casting Firebolt -> Mage`) and the target
+  (`Targeted by Firebolt`) so a Ward can be raised before the spell lands.
 - A small menu-driven ability set based on the source test assets: Basic Attack,
-  Combo, Firebolt, Heavy Attack, Shield, Grit, and Ward.
+  Combo, Firebolt, Heavy Attack, Shield, Grit, Ward, Cover, and Arcane Shield.
 - Reusable Godot `CharacterSheet` and `AbilityDefinition` resources in `data/`
   drive the Hero and the Goblin, Wolf, Slime, Assassin, and Bruiser profiles.
 - Combat cards show Skill, Motive, and the Momentum needed to Overwhelm. Active
@@ -56,8 +65,8 @@ the editor from `scenes/maps/map_template.tscn`; see `docs/map-painting.md`.
 - Hover an ability to preview expected damage, Overwhelm, remaining Momentum,
   and whether you act again, the enemy acts, or a new round begins. Attack
   previews use the same Shield, Ward, and Grit math as live hits, for example
-  `34 dmg -> 12 after Shield` or `Blocked by WARD`. Hover Pass to preview the
-  Momentum drop and who acts next.
+  `34 dmg -> 12 after Shield` or `Blocked by WARD · attacker -2 Mom`. Hover Pass
+  to preview the Momentum drop and who acts next.
 - Hits flash the struck combatant and spawn floating damage numbers. Overwhelm
   hits use larger red numbers, a heavier flash, and a short jolt. Combo hits
   stagger so each number stays readable. Wards pop a **WARD** label.

@@ -78,6 +78,14 @@ func _run_checks() -> void:
 	party_battle.allies[0]["shield"] = 10
 	party_battle.allies[1]["grit"] = 2
 	party_battle.allies[2]["wards"] = 1
+	party_battle.allies[2]["covered_by_side"] = "player"
+	party_battle.allies[2]["covered_by_slot"] = 1
+	party_battle.allies[2]["pending_spells"] = [{
+		"ability": load("res://data/abilities/firebolt.tres"),
+		"target_is_enemy": true,
+		"target_slot": 0,
+		"momentum_at_cast": 12,
+	}]
 	party_battle.enemies[0]["shield"] = 8
 	party_battle.enemies[1]["wards"] = 1
 	party_battle.enemies[2]["grit"] = 2

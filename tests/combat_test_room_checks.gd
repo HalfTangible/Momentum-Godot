@@ -177,11 +177,11 @@ func _run_checks() -> void:
 	if not _expect(int(combo_preview["warded_hits"]) == 1,
 			"Combo preview should account for a Ward blocking one hit."):
 		return
-	if not _expect(int(combo_preview["hp_lost"]) == 9,
-			"Combo preview should match live damage after the Ward breaks."):
+	if not _expect(int(combo_preview["hp_lost"]) == 6,
+			"Combo preview should match live damage after the Ward breaks and drains Momentum."):
 		return
-	if not _expect(int(combo_preview["player_momentum_after"]) == 20,
-			"Combo preview should spend Momentum for every hit."):
+	if not _expect(int(combo_preview["player_momentum_after"]) == 18,
+			"Combo preview should spend Momentum for every hit and drain 2 more when a Ward blocks."):
 		return
 
 	battle.player["momentum"] = 20
@@ -339,10 +339,13 @@ func _run_checks() -> void:
 	battle._execute_ability(battle.player, battle.enemy, combo)
 	await process_frame
 	var combo_numbers := _damage_numbers(battle)
-	if not _expect(combo_numbers.size() == 3, "Combo should spawn a floating number for each hit."):
+	if not _expect(combo_numbers.size() == 4, "Combo should spawn a floating number for each hit plus the Ward drain."):
 		return
 	if not _expect(str(combo_numbers[0].text) == "WARD",
 			"A warded hit should spawn a WARD popup instead of damage."):
+		return
+	if not _expect(str(combo_numbers[1].text) == "-2",
+			"A Ward block should spawn a floating Momentum drain on the attacker."):
 		return
 	if not _expect(combo_numbers[0].position != combo_numbers[1].position
 			and combo_numbers[1].position != combo_numbers[2].position,
@@ -437,7 +440,8 @@ func _run_checks() -> void:
 	battle.enemies[1]["wards"] = 1
 	var warded_slot_preview: Dictionary = battle.preview_player_ability(heavy)
 	if not _expect(int(warded_slot_preview["hp_lost"]) == 0
-			and str(warded_slot_preview["summary"]).contains("Blocked by WARD"),
+			and str(warded_slot_preview["summary"]).contains("Blocked by WARD")
+			and str(warded_slot_preview["summary"]).contains("attacker -2 Mom"),
 			"Selected-target previews should report a Ward block on that enemy."):
 		return
 	battle.enemies[1]["wards"] = 0

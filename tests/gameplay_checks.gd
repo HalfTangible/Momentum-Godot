@@ -33,18 +33,18 @@ func _run_checks() -> void:
 	battle.enemy["health"] = 100
 	battle.enemy["wards"] = 1
 	battle._execute_ability(battle.player, battle.enemy, combo)
-	if not _expect(battle.enemy["health"] == 91, "A ward blocks one combo hit, not the whole ability."):
+	if not _expect(battle.enemy["health"] == 94, "A ward blocks one combo hit, not the whole ability."):
 		return
 	if not _expect(battle.enemy["wards"] == 0, "The ward should break on the first hit."):
 		return
-	if not _expect(battle.player["momentum"] == 20, "A warded hit still costs Momentum."):
+	if not _expect(battle.player["momentum"] == 18, "A warded hit still costs Momentum and drains 2 more from the attacker."):
 		return
 
 	var defender: Dictionary = _combatant("Defender", 4)
 	defender["shield"] = 4
 	defender["grit"] = 2
 	battle._apply_damage(defender, 10)
-	if not _expect(defender["health"] == 96, "Shield absorbs damage before Grit reduces the rest."):
+	if not _expect(defender["health"] == 94, "Shield absorbs damage first, and Grit no longer reduces leftover damage."):
 		return
 	if not _expect(defender["shield"] == 0, "Shield should absorb damage like temporary Health."):
 		return
@@ -124,6 +124,10 @@ func _run_checks() -> void:
 	if not await _run_defense_badge_checks():
 		return
 	if not _run_pass_checks(battle):
+		return
+	if not _run_defense_rework_checks(battle):
+		return
+	if not await _run_casting_marker_checks():
 		return
 
 	battle.free()
@@ -306,20 +310,20 @@ func _run_defense_preview_checks(battle) -> bool:
 	battle.enemies[0]["wards"] = 0
 	var grit_preview: Dictionary = battle.preview_player_ability(basic)
 	if not _expect(int(grit_preview["damage_total"]) == 9
-			and int(grit_preview["damage_after_defenses"]) == 7
-			and int(grit_preview["hp_lost"]) == 7
-			and int(grit_preview["grit_reduced"]) == 2,
-			"Basic Attack preview should apply Grit after the incoming hit."):
+			and int(grit_preview["damage_after_defenses"]) == 9
+			and int(grit_preview["hp_lost"]) == 9
+			and int(grit_preview["grit_reduced"]) == 0,
+			"Basic Attack preview should leave Grit out of damage reduction."):
 		return false
-	if not _expect(str(grit_preview["summary"]).contains("9 dmg -> 7 after Grit"),
-			"Grit previews should show the reduced damage after Grit."):
+	if not _expect(battle.overwhelm_threshold(battle.allies[0], battle.enemies[0]) == 15,
+			"Grit should raise the Overwhelm threshold shown in previews."):
 		return false
 	live_enemy = _slot_combatant("Goblin", 10, "enemy", 0)
 	live_enemy["health"] = 100
 	live_enemy["grit"] = 2
 	battle.allies[0]["momentum"] = 10
 	battle._execute_ability(battle.allies[0], live_enemy, basic)
-	if not _expect(int(live_enemy["health"]) == 93,
+	if not _expect(int(live_enemy["health"]) == 91,
 			"Live Grit resolution should match the defense-aware Basic Attack preview."):
 		return false
 
@@ -329,13 +333,13 @@ func _run_defense_preview_checks(battle) -> bool:
 	battle.enemies[0]["grit"] = 2
 	battle.enemies[0]["wards"] = 0
 	var stacked_preview: Dictionary = battle.preview_player_ability(basic)
-	if not _expect(int(stacked_preview["hp_lost"]) == 3
+	if not _expect(int(stacked_preview["hp_lost"]) == 5
 			and int(stacked_preview["shield_absorbed"]) == 4
-			and int(stacked_preview["grit_reduced"]) == 2,
-			"Preview should absorb Shield first, then apply Grit to the remainder."):
+			and int(stacked_preview["grit_reduced"]) == 0,
+			"Preview should absorb Shield first and leave leftover damage uncut by Grit."):
 		return false
-	if not _expect(str(stacked_preview["summary"]).contains("9 dmg -> 3 after Shield+Grit"),
-			"Stacked defense previews should name Shield and Grit together."):
+	if not _expect(str(stacked_preview["summary"]).contains("9 dmg -> 5 after Shield"),
+			"Stacked defense previews should name Shield without treating Grit as damage reduction."):
 		return false
 
 	battle.allies[0]["momentum"] = 26
@@ -345,7 +349,7 @@ func _run_defense_preview_checks(battle) -> bool:
 	battle.enemies[0]["grit"] = 0
 	battle.enemies[0]["wards"] = 1
 	var ward_preview: Dictionary = battle.preview_player_ability(combo)
-	if not _expect(int(ward_preview["warded_hits"]) == 1 and int(ward_preview["hp_lost"]) == 9,
+	if not _expect(int(ward_preview["warded_hits"]) == 1 and int(ward_preview["hp_lost"]) == 6,
 			"Combo preview should still match live Ward blocking on one hit."):
 		return false
 	if not _expect(str(ward_preview["summary"]).contains("after WARD"),
@@ -359,8 +363,9 @@ func _run_defense_preview_checks(battle) -> bool:
 	if not _expect(int(blocked_preview["hp_lost"]) == 0 and int(blocked_preview["warded_hits"]) == 1,
 			"A Ward should preview zero HP loss on a single-hit attack."):
 		return false
-	if not _expect(str(blocked_preview["summary"]).contains("Blocked by WARD"),
-			"A fully warded hit should preview as Blocked by WARD."):
+	if not _expect(str(blocked_preview["summary"]).contains("Blocked by WARD")
+			and str(blocked_preview["summary"]).contains("attacker -2 Mom"),
+			"A fully warded hit should preview as Blocked by WARD and the attacker Momentum drain."):
 		return false
 	live_enemy = _slot_combatant("Goblin", 10, "enemy", 0)
 	live_enemy["health"] = 100
@@ -421,7 +426,7 @@ func _run_defense_badge_checks() -> bool:
 			"Enemy defense badges should be as visible as ally badges."):
 		return false
 	if not _expect(str(battle.defense_badge("player", 0, "shield").tooltip_text).contains("Shield absorbs")
-			and str(battle.defense_badge("player", 1, "grit").tooltip_text).contains("Grit reduces")
+			and str(battle.defense_badge("player", 1, "grit").tooltip_text).contains("Overwhelm threshold")
 			and str(battle.defense_badge("enemy", 1, "ward").tooltip_text).contains("blocks the next hit"),
 			"Defense badges should explain Shield, Grit, and Ward on hover."):
 		return false
@@ -438,8 +443,8 @@ func _run_defense_badge_checks() -> bool:
 
 	battle.enemies[0]["shield"] = 12
 	battle._execute_ability(battle.allies[0], battle.enemies[0], basic)
-	if not _expect(_badge_shown(battle, "enemy", 0, "shield", 3),
-			"A Shield badge should update live as Shield absorbs damage."):
+	if not _expect(_badge_shown(battle, "enemy", 0, "shield", 4),
+			"A surviving Shield should recover 1 after absorbing a hit."):
 		return false
 
 	battle.enemies[1]["wards"] = 1
@@ -638,6 +643,318 @@ func _run_pass_checks(battle) -> bool:
 			"The enemy AI fallback should use the same pass rule instead of spending 1 Momentum."):
 		return false
 	return true
+
+
+func _run_defense_rework_checks(battle) -> bool:
+	var basic: AbilityDefinition = load("res://data/abilities/basic_attack.tres")
+	var combo: AbilityDefinition = load("res://data/abilities/combo.tres")
+	var firebolt: AbilityDefinition = load("res://data/abilities/firebolt.tres")
+	var cover: AbilityDefinition = load("res://data/abilities/cover.tres")
+	var arcane_shield: AbilityDefinition = load("res://data/abilities/arcane_shield.tres")
+	var ward: AbilityDefinition = load("res://data/abilities/ward.tres")
+	var mage_sheet: CharacterSheet = load("res://data/characters/mage.tres")
+	var vanguard_sheet: CharacterSheet = load("res://data/characters/vanguard.tres")
+	var bruiser_sheet: CharacterSheet = load("res://data/characters/bruiser.tres")
+
+	if not _expect(_sheet_has_ability(mage_sheet, "Arcane Shield") and _sheet_has_ability(mage_sheet, "Ward"),
+			"The Mage sheet should have Arcane Shield alongside Ward."):
+		return false
+	if not _expect(_sheet_has_ability(vanguard_sheet, "Cover") and _sheet_has_ability(bruiser_sheet, "Cover"),
+			"Vanguard-style sheets should include Cover."):
+		return false
+	if not _expect(int(cover.momentum_cost) == 3 and int(arcane_shield.momentum_cost) == 3
+			and int(arcane_shield.shield_amount) == 10,
+			"Cover and Arcane Shield should use the same 3 Momentum cost as the other defenses, with Shield 10."):
+		return false
+
+	battle.allies = [
+		_slot_combatant("Hero", 16, "player", 0),
+		_slot_combatant("Vanguard", 8, "player", 1),
+		_slot_combatant("Mage", 12, "player", 2),
+	]
+	battle.enemies = [
+		_slot_combatant("Goblin", 10, "enemy", 0),
+		_slot_combatant("Bruiser", 9, "enemy", 1),
+	]
+	battle.allies[0]["skill"] = 3
+	battle.enemies[0]["skill"] = 3
+	battle.enemies[0]["momentum"] = 10
+	battle.enemies[0]["grit"] = 0
+	if not _expect(battle.overwhelm_threshold(battle.allies[0], battle.enemies[0]) == 13,
+			"Without Grit, Overwhelm should still need target Momentum + 2 Skill - attacker Skill."):
+		return false
+	battle.enemies[0]["grit"] = 2
+	if not _expect(battle.overwhelm_threshold(battle.allies[0], battle.enemies[0]) == 15,
+			"Grit should raise the Overwhelm threshold by the Grit value."):
+		return false
+	if not _expect(not battle._is_overwhelming(battle.allies[0], battle.enemies[0], 14),
+			"An attack that would Overwhelm without Grit should fail while Grit is up."):
+		return false
+	if not _expect(battle._is_overwhelming(battle.allies[0], battle.enemies[0], 15),
+			"Overwhelm should succeed once attacker Momentum meets the Grit-raised threshold."):
+		return false
+
+	battle.active_side = "player"
+	battle.active_slot = 0
+	battle.player_turn = true
+	battle.selected_enemy_slot = 0
+	battle.allies[0]["momentum"] = 14
+	battle.enemies[0]["health"] = 100
+	battle.enemies[0]["shield"] = 0
+	battle.enemies[0]["wards"] = 0
+	var grit_preview: Dictionary = battle.preview_player_ability(basic)
+	if not _expect(int(grit_preview["overwhelming_hits"]) == 0 and int(grit_preview["damage_total"]) == 9,
+			"Attack previews should respect Grit when deciding Overwhelm."):
+		return false
+	battle.allies[0]["momentum"] = 15
+	var grit_ready_preview: Dictionary = battle.preview_player_ability(basic)
+	if not _expect(int(grit_ready_preview["overwhelming_hits"]) == 1 and int(grit_ready_preview["damage_total"]) == 18,
+			"Attack previews should Overwhelm once Momentum meets the Grit-raised threshold."):
+		return false
+	battle.enemies[0]["grit"] = 0
+
+	battle.allies[0]["momentum"] = 10
+	battle.enemies[0]["momentum"] = 10
+	battle.enemies[0]["health"] = 100
+	battle.enemies[0]["wards"] = 1
+	battle.log_lines.clear()
+	battle._execute_ability(battle.allies[0], battle.enemies[0], basic)
+	if not _expect(int(battle.enemies[0]["health"]) == 100 and int(battle.enemies[0]["wards"]) == 0,
+			"Ward should still block the hit and turn off."):
+		return false
+	if not _expect(int(battle.allies[0]["momentum"]) == 5,
+			"A Ward block should drain 2 Momentum from the attacker after the ability cost."):
+		return false
+	if not _expect(_log_contains(battle, "loses 2 Momentum"),
+			"The battle log should record the Ward Momentum drain."):
+		return false
+
+	battle.allies[0]["momentum"] = 4
+	battle.allies[0]["motive"] = 10
+	battle.allies[1]["momentum"] = 8
+	battle.allies[2]["momentum"] = 8
+	battle.enemies[0]["momentum"] = 8
+	battle.enemies[0]["wards"] = 1
+	battle.enemies[0]["health"] = 100
+	battle.enemies[1]["momentum"] = 8
+	battle._execute_ability(battle.allies[0], battle.enemies[0], basic)
+	if not _expect(int(battle.allies[0]["momentum"]) == -1,
+			"Ward drain should be able to drop the attacker to 0 Momentum or below."):
+		return false
+	var drained_refresh: bool = battle._refresh_round_for_sides(battle.allies, battle.enemies)
+	if not _expect(drained_refresh and int(battle.allies[0]["momentum"]) == 9,
+			"A Ward drain that drops the attacker to 0 or below should trigger the normal New Round refresh."):
+		return false
+
+	battle.allies[0]["momentum"] = 10
+	battle.enemies[0]["momentum"] = 10
+	battle.enemies[0]["health"] = 100
+	battle.enemies[0]["wards"] = 0
+	battle.enemies[0]["shield"] = 12
+	battle.enemies[0]["grit"] = 0
+	battle.log_lines.clear()
+	battle._execute_ability(battle.allies[0], battle.enemies[0], basic)
+	if not _expect(int(battle.enemies[0]["health"]) == 100 and int(battle.enemies[0]["shield"]) == 4,
+			"A Shield that survives a hit should recover 1, never above the value before that hit."):
+		return false
+	if not _expect(_log_contains(battle, "Shield recovers 1"),
+			"The battle log should show Shield recovering 1 after a surviving hit."):
+		return false
+
+	battle.enemies[0]["shield"] = 9
+	battle.enemies[0]["health"] = 100
+	battle.allies[0]["momentum"] = 10
+	battle._execute_ability(battle.allies[0], battle.enemies[0], basic)
+	if not _expect(int(battle.enemies[0]["shield"]) == 0 and int(battle.enemies[0]["health"]) == 100,
+			"A Shield that is fully destroyed by a hit should not regenerate."):
+		return false
+
+	battle.enemies[0]["shield"] = 10
+	battle.enemies[0]["health"] = 100
+	battle.allies[0]["momentum"] = 26
+	battle.enemies[0]["momentum"] = 20
+	battle._execute_ability(battle.allies[0], battle.enemies[0], combo)
+	# Combo hits: Overwhelm 6, Overwhelm 6, then 3. Shield 10 absorbs 6 and
+	# recovers to 5, then the second hit destroys the Shield with 1 leftover
+	# damage, and the last hit deals 3. Destroyed Shield does not regen.
+	if not _expect(int(battle.enemies[0]["shield"]) == 0 and int(battle.enemies[0]["health"]) == 96,
+			"Multi-hit Shield regen should apply after each surviving hit and stop once the Shield is destroyed."):
+		return false
+
+	battle.allies[0]["momentum"] = 10
+	battle.enemies[0]["momentum"] = 10
+	battle.enemies[0]["health"] = 100
+	battle.enemies[0]["shield"] = 12
+	battle.enemies[0]["wards"] = 0
+	var regen_preview: Dictionary = battle.preview_player_ability(basic)
+	if not _expect(int(regen_preview["hp_lost"]) == 0 and int(regen_preview["shield_regen"]) == 1
+			and str(regen_preview["summary"]).contains("Shield +1"),
+			"Shield previews should include the +1 recovery after a surviving hit."):
+		return false
+
+	battle.allies[1]["abilities"] = [cover]
+	battle.allies[1]["momentum"] = 8
+	battle.allies[2]["health"] = 100
+	battle.allies[2]["shield"] = 0
+	battle.allies[2]["wards"] = 0
+	battle.allies[2]["grit"] = 0
+	battle.allies[1]["shield"] = 0
+	battle.allies[1]["wards"] = 0
+	battle.allies[1]["grit"] = 0
+	battle._execute_ability(battle.allies[1], battle.allies[2], cover)
+	if not _expect(str(battle.allies[2].get("covered_by_side", "")) == "player"
+			and int(battle.allies[2].get("covered_by_slot", -1)) == 1,
+			"Cover should mark the chosen ally as covered by the Vanguard."):
+		return false
+	if not _expect(int(battle.allies[1]["momentum"]) == 5,
+			"Cover should spend its Momentum cost."):
+		return false
+
+	battle.enemies[0]["momentum"] = 10
+	battle.enemies[0]["health"] = 100
+	battle.allies[1]["momentum"] = 20
+	battle.allies[1]["health"] = 140
+	battle.allies[2]["health"] = 75
+	battle._execute_ability(battle.enemies[0], battle.allies[2], basic)
+	if not _expect(int(battle.allies[2]["health"]) == 75 and int(battle.allies[1]["health"]) == 131,
+			"Cover should redirect the next single-target attack from the ally to the Vanguard."):
+		return false
+	if not _expect(str(battle.allies[2].get("covered_by_side", "")).is_empty(),
+			"Cover should expire after it redirects an attack."):
+		return false
+
+	battle.allies[1]["momentum"] = 8
+	battle._execute_ability(battle.allies[1], battle.allies[2], cover)
+	battle._expire_covers_for_actor(battle.allies[1])
+	if not _expect(str(battle.allies[2].get("covered_by_side", "")).is_empty(),
+			"Cover should expire at the start of the covering fighter's next turn."):
+		return false
+
+	battle.enemies[1]["abilities"] = [cover]
+	battle.enemies[1]["momentum"] = 9
+	battle.enemies[0]["health"] = 100
+	battle.enemies[1]["health"] = 140
+	battle._execute_ability(battle.enemies[1], battle.enemies[0], cover)
+	battle.enemies[1]["momentum"] = 20
+	battle.allies[0]["momentum"] = 10
+	battle.selected_enemy_slot = 0
+	var cover_preview: Dictionary = battle.preview_player_ability(basic)
+	if not _expect(str(cover_preview.get("redirected_to", "")) == "Bruiser"
+			and str(cover_preview["summary"]).contains("Cover redirects to Bruiser"),
+			"Player attack previews should show Cover redirecting a hit onto the covering enemy."):
+		return false
+	battle._execute_ability(battle.allies[0], battle.enemies[0], basic)
+	if not _expect(int(battle.enemies[0]["health"]) == 100 and int(battle.enemies[1]["health"]) == 131,
+			"A covered enemy should redirect the player's attack onto the covering Bruiser."):
+		return false
+
+	battle.allies[2]["abilities"] = mage_sheet.abilities.duplicate()
+	battle.allies[2]["momentum"] = 12
+	battle.allies[0]["shield"] = 0
+	battle.selected_ally_slot = 0
+	battle.active_slot = 2
+	var mage_shield_target: Dictionary = battle._target_for_ability(battle.allies[2], arcane_shield)
+	if not _expect(str(mage_shield_target["name"]) == "Hero",
+			"Arcane Shield should be able to target a selected ally."):
+		return false
+	battle._execute_ability(battle.allies[2], mage_shield_target, arcane_shield)
+	if not _expect(int(battle.allies[0]["shield"]) == 10 and int(battle.allies[2]["momentum"]) == 9,
+			"Arcane Shield should grant 10 Shield to the selected ally for 3 Momentum."):
+		return false
+	battle.allies[2]["shield"] = 0
+	battle._execute_ability(battle.allies[2], battle.allies[2], arcane_shield)
+	if not _expect(int(battle.allies[2]["shield"]) == 10,
+			"Arcane Shield should also be able to target the Mage."):
+		return false
+
+	battle.allies[2]["pending_spells"] = []
+	battle.allies[2]["momentum"] = 12
+	battle.enemies[0]["health"] = 100
+	battle.enemies[0]["wards"] = 0
+	battle._cast_spell(battle.allies[2], true, firebolt, 0)
+	if not _expect(battle._casting_marker_text(battle.allies[2]).contains("Firebolt")
+			and battle._casting_marker_text(battle.allies[2]).contains("Goblin"),
+			"A casting fighter should be marked with the spell and its target."):
+		return false
+	if not _expect(battle._targeted_marker_text(battle.enemies[0]).contains("Firebolt"),
+			"The spell target should be marked so a Ward can be prepared."):
+		return false
+	battle.enemies[0]["wards"] = 1
+	battle.allies[2]["momentum"] = 9
+	battle._resolve_pending_spell(battle.allies[2])
+	if not _expect(int(battle.enemies[0]["health"]) == 100 and int(battle.enemies[0]["wards"]) == 0,
+			"A Ward on the target should block a delayed spell when it resolves."):
+		return false
+	if not _expect(int(battle.allies[2]["momentum"]) == 7,
+			"Ward blocking a delayed spell should drain Momentum from the caster."):
+		return false
+
+	battle.enemies[1]["abilities"] = [ward]
+	battle.enemies[1]["wards"] = 0
+	battle.enemies[1]["momentum"] = 12
+	battle.enemies[1]["health"] = 80
+	battle.enemies[0]["wards"] = 0
+	battle.enemies[0]["pending_spells"] = []
+	battle.allies[2]["pending_spells"] = [{
+		"ability": firebolt,
+		"target_is_enemy": true,
+		"target_slot": 0,
+		"momentum_at_cast": 12,
+	}]
+	var save_ability: AbilityDefinition = battle._choose_enemy_ability(battle.enemies[1])
+	if not _expect(save_ability == ward,
+			"Enemy AI should Ward a targeted ally when a delayed spell is pending."):
+		return false
+	var save_target: Dictionary = battle._target_for_ability(battle.enemies[1], ward)
+	if not _expect(str(save_target.get("name", "")) == "Goblin",
+			"Enemy AI should aim that Ward at the threatened ally."):
+		return false
+	battle.allies[2]["pending_spells"] = []
+	return true
+
+
+func _run_casting_marker_checks() -> bool:
+	var game_state := root.get_node("GameState")
+	game_state.begin_combat_test(_badge_party_setups(), _badge_enemy_setups())
+	await process_frame
+	await process_frame
+	var battle := current_scene
+	if not _expect(battle != null and battle.allies.size() == 4,
+			"Casting marker checks should run on a 4v4 battle."):
+		return false
+	var firebolt: AbilityDefinition = load("res://data/abilities/firebolt.tres")
+	battle.allies[2]["momentum"] = 12
+	battle._cast_spell(battle.allies[2], true, firebolt, 1)
+	battle.enemies[3]["pending_spells"] = [{
+		"ability": firebolt,
+		"target_is_enemy": false,
+		"target_slot": 2,
+		"momentum_at_cast": 16,
+	}]
+	battle._update_combatant_cards()
+	await process_frame
+	if not _expect(str(battle.ally_status_labels[2].text).contains("Casting Firebolt -> Wolf"),
+			"A player caster card should show Casting Firebolt and the target name."):
+		return false
+	if not _expect(str(battle.enemy_status_labels[1].text).contains("Targeted by Firebolt"),
+			"The targeted enemy card should show Targeted by Firebolt."):
+		return false
+	if not _expect(str(battle.enemy_status_labels[3].text).contains("Casting Firebolt -> Mage"),
+			"An enemy caster card should show Casting Firebolt and the ally target."):
+		return false
+	if not _expect(str(battle.ally_status_labels[2].text).contains("Casting Firebolt -> Wolf")
+			and battle.ally_target_badges[2].visible
+			and str(battle.ally_target_badges[2].tooltip_text).contains("Targeted by Firebolt"),
+			"A fighter who is both casting and targeted should show both markers."):
+		return false
+	return true
+
+
+func _sheet_has_ability(sheet: CharacterSheet, ability_name: String) -> bool:
+	for ability in sheet.abilities:
+		if ability != null and str(ability.ability_name) == ability_name:
+			return true
+	return false
 
 
 func _badge_shown(battle, side_name: String, slot: int, kind: String, value: int) -> bool:
