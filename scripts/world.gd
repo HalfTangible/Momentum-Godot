@@ -293,6 +293,8 @@ func _add_encounter(encounter_id: String, position: Vector2, tint: Color) -> voi
 func _on_encounter_body_entered(body: Node2D, encounter_id: String) -> void:
 	if battle_active or not body.is_in_group("player"):
 		return
+	if GameState.defeated_encounters.has(encounter_id):
+		return
 
 	var enemy_options: Array[String] = ["Goblin", "Wolf", "Slime"]
 	GameState.encounter_position = _encounter_marker_position(encounter_id, body.global_position)
@@ -324,7 +326,7 @@ func end_overworld_battle(won: bool) -> void:
 	active_battle = null
 	GameState.active_battle = null
 	battle_active = false
-	if won and not GameState.active_encounter_id.is_empty():
+	if not GameState.active_encounter_id.is_empty():
 		_remove_encounter(GameState.active_encounter_id)
 	GameState.complete_overworld_battle(won)
 

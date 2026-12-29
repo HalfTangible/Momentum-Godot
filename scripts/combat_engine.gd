@@ -64,6 +64,7 @@ var active_side := "player"
 var active_slot := 0
 var advancing_turns := false
 var targeting_ally := false
+var command_group := ""
 
 
 func _ready() -> void:
@@ -419,6 +420,8 @@ func _advance_until_player_turn() -> void:
 					return
 				continue
 			selected_ally_slot = active_slot
+			command_group = ""
+			targeting_ally = false
 			_set_turn_text(str(actor["name"]) + "'s turn" if allies.size() > 1 else "Your turn")
 			_refresh_commands()
 			_refresh_presentation()

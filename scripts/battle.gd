@@ -22,7 +22,6 @@ var log_label: RichTextLabel
 var log_toggle: Button
 var log_expanded := false
 var turn_label_text := ""
-var command_group := ""
 var battle_camera: Camera2D
 var previous_camera: Camera2D
 var overworld_player: CharacterBody2D
@@ -39,7 +38,7 @@ func _ready() -> void:
 	_refresh_commands()
 
 
-func _unhandled_input(event: InputEvent) -> void:
+func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_L:
 		toggle_battle_log()
 		get_viewport().set_input_as_handled()
@@ -51,7 +50,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if battle_over or not player_turn:
 		return
-	if event.is_action_pressed("ui_focus_next") or (event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_TAB):
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_TAB:
 		cycle_enemy_target(1)
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_Q:
@@ -61,8 +60,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		cycle_enemy_target(1)
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
-		command_group = ""
-		_refresh_commands()
+		_close_command_group()
 		get_viewport().set_input_as_handled()
 
 
@@ -279,6 +277,7 @@ func _build_hud() -> void:
 	log_panel.name = "BattleLog"
 	log_panel.position = Vector2(250, 38)
 	log_panel.size = Vector2(226, 70)
+	log_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	log_panel.add_theme_stylebox_override("panel", _panel_style(Color(0.07, 0.1, 0.09, 0.9)))
 	root.add_child(log_panel)
 	log_label = RichTextLabel.new()
@@ -286,6 +285,7 @@ func _build_hud() -> void:
 	log_label.scroll_following = true
 	log_label.add_theme_font_size_override("normal_font_size", 8)
 	log_label.add_theme_color_override("default_color", Color(0.86, 0.9, 0.84))
+	log_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	log_panel.add_child(log_label)
 	_apply_log_visibility()
 
@@ -342,7 +342,20 @@ func _refresh_presentation() -> void:
 	_present_log()
 
 
+var _commands_rebuild_queued := false
+
+
 func _refresh_commands() -> void:
+	if command_row == null:
+		return
+	if _commands_rebuild_queued:
+		return
+	_commands_rebuild_queued = true
+	call_deferred("_rebuild_commands")
+
+
+func _rebuild_commands() -> void:
+	_commands_rebuild_queued = false
 	if command_row == null:
 		return
 	_clear_command_row()
@@ -391,10 +404,7 @@ func _refresh_commands() -> void:
 
 	var back_button := _make_button("Back", Vector2(48, 20))
 	back_button.name = "BackButton"
-	back_button.pressed.connect(func() -> void:
-		command_group = ""
-		_refresh_commands()
-	)
+	back_button.pressed.connect(_close_command_group)
 	command_row.add_child(back_button)
 	var actor := _active_combatant()
 	for ability in abilities_in_command_group(actor, command_group):
@@ -619,6 +629,13 @@ func _clear_battlers() -> void:
 	ally_battlers.clear()
 	enemy_battlers.clear()
 	battler_cells.clear()
+
+
+func _close_command_group() -> void:
+	command_group = ""
+	targeting_ally = false
+	_refresh_commands()
+	_refresh_presentation()
 
 
 func _clear_command_row() -> void:
