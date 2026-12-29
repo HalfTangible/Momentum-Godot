@@ -15,4 +15,5 @@ enum Delivery { IMMEDIATE, DELAYED }
 @export_range(0, 99) var shield_amount: int = 0
 @export_range(0, 99) var grit_amount: int = 0
 @export_range(0, 99) var ward_amount: int = 0
+@export_range(0, 99) var cover_amount: int = 0
 @export_range(0, 99) var momentum_bonus: int = 0

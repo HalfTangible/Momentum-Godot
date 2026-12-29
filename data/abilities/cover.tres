@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="AbilityDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ability_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+ability_name = "Cover"
+description = "Redirect the next single-target attack aimed at an ally to you. Lasts until it triggers or your next turn."
+category = 1
+momentum_cost = 3
+cover_amount = 1

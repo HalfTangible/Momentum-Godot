@@ -34,30 +34,43 @@ the editor from `scenes/maps/map_template.tscn`; see `docs/map-painting.md`.
 - Momentum-based turn order across up to 4v4 living fighters. The player side
   wins Momentum ties, then the lowest slot on that side acts. An attack
   overwhelms when
-  `user Momentum + user Skill >= target Momentum + 2 * target Skill`;
-  overwhelming damage is doubled.
+  `attacker Momentum + attacker Skill >= target Momentum + target Skill + target effective Grit`;
+  overwhelming damage is doubled. Effective Grit is the fighter's base Grit
+  plus a round bonus. Sheets currently set base Grit equal to Skill.
 - A New Round refresh triggers whenever any single living fighter's Momentum is
-  `<= 0`. Every living fighter gains `+Motive` (still at least 1) and Grit
-  resets to 0. KO'd fighters are excluded from turns, targeting, and refreshes.
+  `<= 0`. Every living fighter gains `+Motive` (still at least 1) and the round
+  Grit bonus resets to 0. Base Grit does not reset. KO'd fighters are excluded
+  from turns, targeting, and refreshes.
 - Multi-hit attacks check Overwhelm for each hit and spend their configured
-  Momentum cost per hit. A Ward is on or off: it cancels the next hit, then
-  turns off. A fighter who is already warded cannot gain a second Ward.
+  Momentum cost per hit. A Ward is on or off: it cancels the next hit, drains
+  2 Momentum from the attacker, then turns off. A fighter who is already warded
+  cannot gain a second Ward.
+- Shield absorbs damage before Health. If a damaging hit leaves any Shield
+  standing, that Shield recovers 1 afterward, never above its value before the
+  hit. Multi-hit moves apply this recovery after each hit that left the Shield
+  standing.
+- Cover redirects the next single-target attack aimed at a chosen ally onto the
+  covering fighter. Cover lasts until it triggers or until the coverer's next
+  turn, whichever comes first.
 - Delayed spells pay their cost when cast, then resolve at the caster's next
   turn using the Momentum value recorded at casting. Resolving a spell uses up
-  that turn.
+  that turn. Cards mark the caster (`Casting Firebolt -> Mage`) and the target
+  (`Targeted by Firebolt`) so a Ward can be raised before the spell lands.
 - A small menu-driven ability set based on the source test assets: Basic Attack,
-  Combo, Firebolt, Heavy Attack, Shield, Grit, and Ward.
+  Combo, Firebolt, Heavy Attack, Shield, Grit, Ward, Cover, and Arcane Shield.
 - Reusable Godot `CharacterSheet` and `AbilityDefinition` resources in `data/`
   drive the Hero and the Goblin, Wolf, Slime, Assassin, and Bruiser profiles.
-- Combat cards show Skill, Motive, and the Momentum needed to Overwhelm. Active
-  Shield and Grit defenses appear as colored badges with their current values.
+- Combat cards show Momentum, Skill, Grit, Motive, and the Momentum needed to
+  Overwhelm. Grit reads `Gr 3`, or `Gr 3+2` while a round bonus is active. The
+  Grit badge appears only for that round bonus. Active Shield defenses appear
+  as colored badges with their current values.
   A Ward badge shows just `Ward` while that fighter is warded. Badges hide when
   the defense is off. Hover a badge for a short explanation of what it does.
 - Hover an ability to preview expected damage, Overwhelm, remaining Momentum,
   and whether you act again, the enemy acts, or a new round begins. Attack
   previews use the same Shield, Ward, and Grit math as live hits, for example
-  `34 dmg -> 12 after Shield` or `Blocked by WARD`. Hover Pass to preview the
-  Momentum drop and who acts next.
+  `34 dmg -> 12 after Shield` or `Blocked by WARD · attacker -2 Mom`. Hover Pass
+  to preview the Momentum drop and who acts next.
 - Hits flash the struck combatant and spawn floating damage numbers. Overwhelm
   hits use larger red numbers, a heavier flash, and a short jolt. Combo hits
   stagger so each number stays readable. Wards pop a **WARD** label.
@@ -101,7 +114,7 @@ Open `scenes/debug/combat_test_room.tscn` in Redot or Godot and run the current
 scene with **F6**. Use **1v1 Classic**, **2v2 Frontline + Assassin**, or
 **4v4 Full Party**, or add/remove slots yourself. Choose a character sheet for
 each slot, including Hero, Vanguard, Mage, Scout, Assassin, and Bruiser.
-Override Health, Momentum, Skill, Motive, Shield, and the Ward toggle, then press
+Override Health, Momentum, Skill, Grit, Motive, Shield, and the Ward toggle, then press
 **Start Fight**. The room launches `scenes/battle.tscn`, so the fight uses the
 live combat rules. After a test fight, **Rematch (Same Values)** repeats the
 same starting numbers and **Edit Values** returns to the setup screen.

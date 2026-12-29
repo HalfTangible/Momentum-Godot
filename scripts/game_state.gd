@@ -96,6 +96,10 @@ func apply_combatant_setup(combatant: Dictionary, setup: Dictionary) -> Dictiona
 		combatant["momentum"] = int(setup["momentum"])
 	if setup.has("skill"):
 		combatant["skill"] = int(setup["skill"])
+	if setup.has("grit"):
+		combatant["grit"] = clamp_grit(int(setup["grit"]))
+	else:
+		combatant["grit"] = clamp_grit(int(combatant.get("grit", 0)))
 	if setup.has("motive"):
 		combatant["motive"] = clamp_motive(int(setup["motive"]))
 	else:
@@ -112,6 +116,10 @@ func apply_combatant_setup(combatant: Dictionary, setup: Dictionary) -> Dictiona
 
 func clamp_motive(value: int) -> int:
 	return maxi(1, value)
+
+
+func clamp_grit(value: int) -> int:
+	return maxi(0, value)
 
 
 func clamp_ward(value: Variant) -> int:
@@ -199,6 +207,8 @@ func _normalize_setup(setup: Dictionary) -> Dictionary:
 	var normalized := setup.duplicate(true)
 	if normalized.has("motive"):
 		normalized["motive"] = clamp_motive(int(normalized["motive"]))
+	if normalized.has("grit"):
+		normalized["grit"] = clamp_grit(int(normalized["grit"]))
 	if normalized.has("wards"):
 		normalized["wards"] = clamp_ward(normalized["wards"])
 	return normalized

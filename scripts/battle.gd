@@ -15,6 +15,8 @@ const ENEMY_SHEETS: Dictionary = {
 }
 const LOG_LINE_LIMIT := 8
 const MAX_SIDE_SIZE := 4
+const WARD_ATTACKER_MOMENTUM_DRAIN := 2
+const SHIELD_REGEN_AFTER_HIT := 1
 const ALLY_TINTS: Array[Color] = [
 	Color.WHITE,
 	Color(0.82, 0.92, 1.0),
@@ -71,6 +73,14 @@ var ally_grit_badges: Array[PanelContainer] = []
 var enemy_grit_badges: Array[PanelContainer] = []
 var ally_ward_badges: Array[PanelContainer] = []
 var enemy_ward_badges: Array[PanelContainer] = []
+var ally_cover_badges: Array[PanelContainer] = []
+var enemy_cover_badges: Array[PanelContainer] = []
+var ally_target_badges: Array[PanelContainer] = []
+var enemy_target_badges: Array[PanelContainer] = []
+var ally_cast_labels: Array[Label] = []
+var enemy_cast_labels: Array[Label] = []
+var ally_target_labels: Array[Label] = []
+var enemy_target_labels: Array[Label] = []
 var player_health_bar: ProgressBar
 var enemy_health_bar: ProgressBar
 var player_health_label: Label
@@ -200,6 +210,8 @@ func _stamp_combatant(combatant: Dictionary, side_name: String, slot: int) -> Di
 	combatant["slot"] = slot
 	_normalize_combatant_motive(combatant)
 	_normalize_combatant_ward(combatant)
+	_normalize_combatant_grit(combatant)
+	_normalize_combatant_cover(combatant)
 	if not combatant.has("pending_spells"):
 		combatant["pending_spells"] = []
 	if not combatant.has("abilities"):
@@ -283,6 +295,10 @@ func _build_ui() -> void:
 	enemy_shield_badges.clear()
 	enemy_grit_badges.clear()
 	enemy_ward_badges.clear()
+	enemy_cover_badges.clear()
+	enemy_target_badges.clear()
+	enemy_cast_labels.clear()
+	enemy_target_labels.clear()
 	ally_cards.clear()
 	ally_portraits.clear()
 	ally_health_bars.clear()
@@ -294,6 +310,10 @@ func _build_ui() -> void:
 	ally_shield_badges.clear()
 	ally_grit_badges.clear()
 	ally_ward_badges.clear()
+	ally_cover_badges.clear()
+	ally_target_badges.clear()
+	ally_cast_labels.clear()
+	ally_target_labels.clear()
 
 	if not _is_crowded_layout():
 		var combatants := HBoxContainer.new()
@@ -462,6 +482,22 @@ func _make_combatant_card(combatant: Dictionary, is_player: bool, slot: int) -> 
 	status_label.clip_text = true
 	status_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stats.add_child(status_label)
+	var cast_label := Label.new()
+	cast_label.name = "CastMarker"
+	cast_label.add_theme_font_size_override("font_size", 7)
+	cast_label.add_theme_color_override("font_color", Color(1.0, 0.78, 0.42))
+	cast_label.clip_text = true
+	cast_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cast_label.visible = false
+	stats.add_child(cast_label)
+	var targeted_label := Label.new()
+	targeted_label.name = "TargetMarker"
+	targeted_label.add_theme_font_size_override("font_size", 7)
+	targeted_label.add_theme_color_override("font_color", Color(1.0, 0.55, 0.48))
+	targeted_label.clip_text = true
+	targeted_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	targeted_label.visible = false
+	stats.add_child(targeted_label)
 	var defense_row := _make_defense_badge_row()
 	stats.add_child(defense_row)
 
@@ -477,6 +513,10 @@ func _make_combatant_card(combatant: Dictionary, is_player: bool, slot: int) -> 
 		ally_shield_badges.append(defense_row.get_node("ShieldBadge"))
 		ally_grit_badges.append(defense_row.get_node("GritBadge"))
 		ally_ward_badges.append(defense_row.get_node("WardBadge"))
+		ally_cover_badges.append(defense_row.get_node("CoverBadge"))
+		ally_target_badges.append(defense_row.get_node("TargetBadge"))
+		ally_cast_labels.append(cast_label)
+		ally_target_labels.append(targeted_label)
 		if slot == 0:
 			player_card = card
 			player_portrait = portrait
@@ -497,6 +537,10 @@ func _make_combatant_card(combatant: Dictionary, is_player: bool, slot: int) -> 
 		enemy_shield_badges.append(defense_row.get_node("ShieldBadge"))
 		enemy_grit_badges.append(defense_row.get_node("GritBadge"))
 		enemy_ward_badges.append(defense_row.get_node("WardBadge"))
+		enemy_cover_badges.append(defense_row.get_node("CoverBadge"))
+		enemy_target_badges.append(defense_row.get_node("TargetBadge"))
+		enemy_cast_labels.append(cast_label)
+		enemy_target_labels.append(targeted_label)
 		if slot == 0:
 			enemy_card = card
 			enemy_portrait = portrait
@@ -533,6 +577,18 @@ func _make_defense_badge_row() -> HFlowContainer:
 		"ward",
 		Color(0.28, 0.16, 0.38),
 		Color(0.86, 0.72, 1.0)
+	))
+	row.add_child(_make_defense_badge(
+		"CoverBadge",
+		"cover",
+		Color(0.12, 0.28, 0.18),
+		Color(0.62, 0.92, 0.7)
+	))
+	row.add_child(_make_defense_badge(
+		"TargetBadge",
+		"targeted",
+		Color(0.38, 0.14, 0.12),
+		Color(1.0, 0.62, 0.52)
 	))
 	return row
 
@@ -780,6 +836,9 @@ func _select_ability(ability: AbilityDefinition) -> void:
 	if _ward_already_active_for(ability):
 		_set_preview_text("Already warded")
 		return
+	if _cover_needs_ally_for(ability):
+		_set_preview_text("Pick another ally")
+		return
 	player_turn = false
 	var actor := _active_combatant()
 	var target := _target_for_ability(actor, ability)
@@ -801,7 +860,7 @@ func _target_for_ability(user: Dictionary, ability: AbilityDefinition) -> Dictio
 		return _choose_enemy_ai_target()
 	if str(user.get("side", "player")) == "player":
 		return _selected_ally()
-	return user
+	return _choose_enemy_support_target(user, ability)
 
 
 func _choose_enemy_ai_target() -> Dictionary:
@@ -832,6 +891,8 @@ func _advance_until_player_turn() -> void:
 		active_side = str(actor.get("side", "player"))
 		active_slot = int(actor.get("slot", 0))
 		player_turn = active_side == "player"
+		_expire_covers_for_actor(actor)
+		_expire_stale_covers()
 		if player_turn:
 			if _resolve_pending_spell(actor):
 				_finish_action()
@@ -975,6 +1036,9 @@ func format_pass_preview(preview: Dictionary) -> String:
 
 
 func enemy_ability_options(actor: Dictionary) -> Array[AbilityDefinition]:
+	var save_ability := _enemy_save_ability(actor)
+	if save_ability != null:
+		return [save_ability]
 	var options: Array[AbilityDefinition] = []
 	for ability in actor["abilities"]:
 		if ability.category == AbilityDefinition.Category.OFFENSIVE:
@@ -982,16 +1046,18 @@ func enemy_ability_options(actor: Dictionary) -> Array[AbilityDefinition]:
 	if int(actor["health"]) < 45:
 		for ability in actor["abilities"]:
 			if ability.category == AbilityDefinition.Category.DEFENSIVE:
+				if not _enemy_can_use_support_ability(actor, ability):
+					continue
 				options.append(ability)
 	if options.is_empty():
 		for ability in actor["abilities"]:
-			if ability.ward_amount > 0 and _has_ward(actor):
+			if not _enemy_can_use_support_ability(actor, ability):
 				continue
 			options.append(ability)
-	elif _has_ward(actor):
+	else:
 		var filtered: Array[AbilityDefinition] = []
 		for ability in options:
-			if ability.ward_amount > 0:
+			if not _enemy_can_use_support_ability(actor, ability):
 				continue
 			filtered.append(ability)
 		options = filtered
@@ -1015,8 +1081,13 @@ func _cast_spell(
 		"target_slot": resolved_slot,
 		"momentum_at_cast": cast_momentum,
 	})
+	var cast_target := _resolve_spell_target({
+		"target_is_enemy": target_is_enemy,
+		"target_slot": resolved_slot,
+	})
 	_add_log(user["name"] + " begins casting " + ability.ability_name
-		+ " at " + str(cast_momentum) + " Momentum.")
+		+ " at " + str(cast_target.get("name", "the target"))
+		+ " (" + str(cast_momentum) + " Momentum).")
 	_update_combatant_cards()
 
 
@@ -1060,6 +1131,12 @@ func _execute_ability(
 		_add_log(user["name"] + " builds " + str(ability.momentum_bonus) + " Momentum.")
 
 	if ability.damage > 0:
+		var intended_target := target
+		target = _redirect_cover(target)
+		if not _is_same_fighter(intended_target, target):
+			_add_log(str(target.get("name", "A defender")) + " covers "
+				+ str(intended_target.get("name", "an ally")) + " and takes the hit.")
+			_clear_cover_on(intended_target)
 		for hit in range(ability.hits):
 			if int(target["health"]) <= 0:
 				break
@@ -1070,7 +1147,7 @@ func _execute_ability(
 			var damage := ability.damage * (2 if overwhelming else 1)
 			var wards_before := int(target["wards"])
 			var health_before := int(target["health"])
-			_apply_damage(target, damage)
+			var hit_outcome := _apply_damage(target, damage, user)
 			_play_hit_feedback(
 				target,
 				hit,
@@ -1079,6 +1156,8 @@ func _execute_ability(
 				health_before - int(target["health"]),
 				wards_before > 0
 			)
+			if bool(hit_outcome.get("warded", false)):
+				_play_ward_drain_feedback(user)
 			_add_log(user["name"] + " hits " + str(target.get("name", "the target"))
 				+ " with " + ability.ability_name + " for " + str(damage) + " damage.")
 			if pay_momentum and ability.momentum_cost_per_hit:
@@ -1092,13 +1171,21 @@ func _execute_ability(
 			_add_log(user["name"] + " shields " + str(target["name"]) + " for "
 				+ str(ability.shield_amount) + " Shield.")
 	if ability.grit_amount > 0:
-		target["grit"] = ability.grit_amount
+		var before_bonus := _round_grit_bonus(target)
+		_apply_grit_bonus(target, ability.grit_amount)
+		var raised := _round_grit_bonus(target) > before_bonus
 		if target == user or str(target.get("name", "")) == str(user.get("name", "")):
-			_add_log(user["name"] + " braces with Grit " + str(ability.grit_amount)
-				+ " against the next round of attacks.")
+			if raised:
+				_add_log(user["name"] + " braces with Grit +" + str(_round_grit_bonus(target)) + ".")
+			else:
+				_add_log(user["name"] + " braces with Grit +" + str(ability.grit_amount)
+					+ " (no change).")
+		elif raised:
+			_add_log(user["name"] + " braces " + str(target["name"]) + " with Grit +"
+				+ str(_round_grit_bonus(target)) + ".")
 		else:
-			_add_log(user["name"] + " braces " + str(target["name"]) + " with Grit "
-				+ str(ability.grit_amount) + " against the next round of attacks.")
+			_add_log(user["name"] + " braces " + str(target["name"]) + " with Grit +"
+				+ str(ability.grit_amount) + " (no change).")
 	var ward_blocked := false
 	if ability.ward_amount > 0:
 		_normalize_combatant_ward(target)
@@ -1111,42 +1198,90 @@ func _execute_ability(
 				_add_log(user["name"] + " prepares a Ward.")
 			else:
 				_add_log(user["name"] + " wards " + str(target["name"]) + ".")
+	var cover_blocked := false
+	if ability.cover_amount > 0:
+		if _is_same_fighter(user, target) or not _is_living(target):
+			cover_blocked = true
+			_add_log(user["name"] + " needs another ally to Cover.")
+		else:
+			_apply_cover(user, target)
+			_add_log(user["name"] + " covers " + str(target["name"]) + ".")
 
-	if pay_momentum and not ability.momentum_cost_per_hit and not ward_blocked:
+	if pay_momentum and not ability.momentum_cost_per_hit and not ward_blocked and not cover_blocked:
 		user["momentum"] = int(user["momentum"]) - ability.momentum_cost
+	_expire_stale_covers()
 	_ensure_valid_targets()
 	_update_combatant_cards()
 
 
 func _is_overwhelming(user: Dictionary, target: Dictionary, momentum_value: int) -> bool:
 	return momentum_value + int(user["skill"]) \
-		>= int(target["momentum"]) + int(target["skill"]) * 2
+		>= int(target["momentum"]) + int(target["skill"]) + effective_grit(target)
 
 
 func overwhelm_threshold(attacker: Dictionary, defender: Dictionary) -> int:
-	return int(defender["momentum"]) + int(defender["skill"]) * 2 - int(attacker["skill"])
+	return int(defender["momentum"]) + int(defender["skill"]) + effective_grit(defender) \
+		- int(attacker["skill"])
 
 
-func _apply_damage(target: Dictionary, incoming_damage: int) -> void:
+func effective_grit(combatant: Dictionary) -> int:
+	_normalize_combatant_grit(combatant)
+	return _base_grit(combatant) + _round_grit_bonus(combatant)
+
+
+func _apply_damage(target: Dictionary, incoming_damage: int, attacker: Dictionary = {}) -> Dictionary:
+	var outcome := {
+		"warded": false,
+		"shield_absorbed": 0,
+		"shield_regen": 0,
+		"hp_lost": 0,
+		"attacker_drain": 0,
+	}
 	_normalize_combatant_ward(target)
 	if _has_ward(target):
 		target["wards"] = 0
+		outcome["warded"] = true
 		_add_log(target["name"] + "'s Ward cancels a hit.")
-		return
+		if not attacker.is_empty():
+			var before := int(attacker.get("momentum", 0))
+			attacker["momentum"] = before - WARD_ATTACKER_MOMENTUM_DRAIN
+			outcome["attacker_drain"] = WARD_ATTACKER_MOMENTUM_DRAIN
+			_add_log("%s loses %d Momentum to the Ward." % [
+				str(attacker.get("name", "The attacker")),
+				WARD_ATTACKER_MOMENTUM_DRAIN,
+			])
+		return outcome
 
 	var damage := incoming_damage
+	var health_before := int(target["health"])
 	if int(target["shield"]) > 0:
-		var absorbed := mini(int(target["shield"]), damage)
-		target["shield"] = int(target["shield"]) - absorbed
+		var shield_before := int(target["shield"])
+		var absorbed := mini(shield_before, damage)
+		target["shield"] = shield_before - absorbed
 		damage -= absorbed
-	if damage > 0 and int(target["grit"]) > 0:
-		damage = maxi(1, damage - int(target["grit"]))
+		outcome["shield_absorbed"] = absorbed
+		# Recover after each damaging hit that leaves the Shield standing.
+		# Multi-hit moves apply this after every surviving hit, never above
+		# the Shield value from before that hit.
+		if absorbed > 0 and int(target["shield"]) > 0:
+			var regenerated := mini(shield_before, int(target["shield"]) + SHIELD_REGEN_AFTER_HIT)
+			outcome["shield_regen"] = regenerated - int(target["shield"])
+			target["shield"] = regenerated
+			if int(outcome["shield_regen"]) > 0:
+				_add_log("%s's Shield recovers %d (%d left)." % [
+					str(target.get("name", "The defender")),
+					int(outcome["shield_regen"]),
+					int(target["shield"]),
+				])
 	target["health"] = maxi(0, int(target["health"]) - damage)
+	outcome["hp_lost"] = health_before - int(target["health"])
+	return outcome
 
 
 func _finish_action() -> void:
 	if _refresh_round_for_sides(allies, enemies):
 		_add_log("New round: Momentum restored.")
+	_expire_stale_covers()
 	_ensure_valid_targets()
 	_update_combatant_cards()
 
@@ -1181,10 +1316,10 @@ func _refresh_round_for_sides(sim_allies: Array, sim_enemies: Array) -> bool:
 
 	for combatant in sim_allies:
 		if _is_living(combatant):
-			combatant["grit"] = 0
+			combatant["round_grit_bonus"] = 0
 	for combatant in sim_enemies:
 		if _is_living(combatant):
-			combatant["grit"] = 0
+			combatant["round_grit_bonus"] = 0
 
 	var index := 0
 	for combatant in sim_allies:
@@ -1265,6 +1400,10 @@ func _update_combatant_cards() -> void:
 			ally_shield_badges,
 			ally_grit_badges,
 			ally_ward_badges,
+			ally_cover_badges,
+			ally_target_badges,
+			ally_cast_labels,
+			ally_target_labels,
 			index,
 			true,
 			selected_enemy
@@ -1283,6 +1422,10 @@ func _update_combatant_cards() -> void:
 			enemy_shield_badges,
 			enemy_grit_badges,
 			enemy_ward_badges,
+			enemy_cover_badges,
+			enemy_target_badges,
+			enemy_cast_labels,
+			enemy_target_labels,
 			index,
 			false,
 			selected_ally
@@ -1314,6 +1457,10 @@ func _update_one_card(
 	shield_badges: Array[PanelContainer],
 	grit_badges: Array[PanelContainer],
 	ward_badges: Array[PanelContainer],
+	cover_badges: Array[PanelContainer],
+	target_badges: Array[PanelContainer],
+	cast_labels: Array[Label],
+	targeted_labels: Array[Label],
 	index: int,
 	is_player: bool,
 	overwhelm_target: Dictionary
@@ -1324,7 +1471,14 @@ func _update_one_card(
 	health_bars[index].max_value = int(combatant["max_health"])
 	health_bars[index].value = int(combatant["health"])
 	health_labels[index].text = "HP: %d / %d" % [combatant["health"], combatant["max_health"]]
-	status_labels[index].text = "KO" if not living else _status_text(combatant)
+	if not living:
+		status_labels[index].text = "KO"
+	elif not _casting_marker_text(combatant).is_empty():
+		status_labels[index].text = _casting_marker_text(combatant)
+	elif not _targeted_marker_text(combatant).is_empty():
+		status_labels[index].text = _targeted_marker_text(combatant)
+	else:
+		status_labels[index].text = _status_text(combatant)
 	name_labels[index].text = str(combatant["name"]) + ("  KO" if not living else "")
 	var is_active := living and str(combatant.get("side", "")) == active_side \
 		and int(combatant.get("slot", -1)) == active_slot
@@ -1345,14 +1499,21 @@ func _update_one_card(
 		shield_badges,
 		grit_badges,
 		ward_badges,
+		cover_badges,
+		target_badges,
 		index,
 		living
 	)
+	_update_cast_markers(combatant, cast_labels, targeted_labels, index, living)
 	if not living or overwhelm_target.is_empty() or not _is_living(overwhelm_target):
 		overwhelm_labels[index].text = "KO" if not living else ""
 		overwhelm_labels[index].add_theme_color_override("font_color", Color(0.7, 0.7, 0.7))
 	else:
-		_update_overwhelm_label(overwhelm_labels[index], combatant, overwhelm_target)
+		_update_overwhelm_label(
+			overwhelm_labels[index],
+			combatant,
+			_effective_defender(overwhelm_target)
+		)
 
 
 func _update_target_label() -> void:
@@ -1379,8 +1540,16 @@ func _update_overwhelm_label(label: Label, attacker: Dictionary, defender: Dicti
 
 
 func _status_text(combatant: Dictionary) -> String:
-	return "Mom %d  Sk %d  Mot %d" % [
-		combatant["momentum"], combatant["skill"], combatant["motive"]
+	_normalize_combatant_grit(combatant)
+	var grit_text := "Gr %d" % _base_grit(combatant)
+	if _round_grit_bonus(combatant) > 0:
+		grit_text += "+%d" % _round_grit_bonus(combatant)
+	if _is_crowded_layout():
+		return "Mom%d Sk%d %s Mot%d" % [
+			combatant["momentum"], combatant["skill"], grit_text.replace(" ", ""), combatant["motive"]
+		]
+	return "Mom %d  Sk %d  %s  Mot %d" % [
+		combatant["momentum"], combatant["skill"], grit_text, combatant["motive"]
 	]
 
 
@@ -1390,18 +1559,41 @@ func _update_defense_badges(
 	shield_badges: Array[PanelContainer],
 	grit_badges: Array[PanelContainer],
 	ward_badges: Array[PanelContainer],
+	cover_badges: Array[PanelContainer],
+	target_badges: Array[PanelContainer],
 	index: int,
 	living: bool
 ) -> void:
 	if index >= defense_rows.size():
 		return
 	var shield := int(combatant.get("shield", 0))
-	var grit := int(combatant.get("grit", 0))
+	_normalize_combatant_grit(combatant)
+	var grit := _round_grit_bonus(combatant)
 	_normalize_combatant_ward(combatant)
+	_normalize_combatant_cover(combatant)
 	var wards := 1 if _has_ward(combatant) else 0
+	var covered := living and _is_covered(combatant)
 	_set_defense_badge(shield_badges[index], "shield", shield, living and shield > 0)
 	_set_defense_badge(grit_badges[index], "grit", grit, living and grit > 0)
 	_set_defense_badge(ward_badges[index], "ward", wards, living and wards > 0)
+	if index < cover_badges.size():
+		_set_defense_badge(cover_badges[index], "cover", 1 if covered else 0, covered)
+		if covered:
+			var coverer := _coverer_of(combatant)
+			var cover_label := cover_badges[index].get_node_or_null("Value") as Label
+			if cover_label != null:
+				cover_label.text = _cover_badge_label(coverer)
+			cover_badges[index].tooltip_text = _cover_badge_tooltip(coverer)
+	if index < target_badges.size():
+		var targeted_text := _targeted_marker_text(combatant) if living else ""
+		var show_target_badge := living and not targeted_text.is_empty() \
+			and not _casting_marker_text(combatant).is_empty()
+		_set_defense_badge(target_badges[index], "targeted", 1 if show_target_badge else 0, show_target_badge)
+		if show_target_badge:
+			var target_label := target_badges[index].get_node_or_null("Value") as Label
+			if target_label != null:
+				target_label.text = "Targeted"
+			target_badges[index].tooltip_text = targeted_text
 	defense_rows[index].visible = true
 	defense_rows[index].modulate = Color.WHITE if living else Color(0.7, 0.7, 0.7)
 
@@ -1426,6 +1618,10 @@ func _defense_badge_label(kind: String, value: int) -> String:
 			return "Grit %d" % value
 		"ward":
 			return "Ward"
+		"cover":
+			return "Covered"
+		"targeted":
+			return "Targeted"
 		_:
 			return str(value)
 
@@ -1433,11 +1629,15 @@ func _defense_badge_label(kind: String, value: int) -> String:
 func _defense_badge_tooltip(kind: String, value: int) -> String:
 	match kind:
 		"shield":
-			return "Shield absorbs incoming damage before Health. Remaining: %d." % value
+			return "Shield absorbs incoming damage before Health and recovers 1 after a surviving hit. Remaining: %d." % value
 		"grit":
-			return "Grit reduces each incoming hit by %d (minimum 1) until the next round." % value
+			return "Round Grit bonus +%d. Effective Grit is base Grit plus this bonus until New Round." % value
 		"ward":
-			return "Ward blocks the next hit, then breaks."
+			return "Ward blocks the next hit, drains %d Momentum from the attacker, then breaks." % WARD_ATTACKER_MOMENTUM_DRAIN
+		"cover":
+			return "The next single-target attack aimed here is redirected to the covering ally."
+		"targeted":
+			return "A delayed spell is aimed at this fighter."
 		_:
 			return ""
 
@@ -1451,6 +1651,8 @@ func defense_badge(side_name: String, slot: int, kind: String) -> PanelContainer
 			badges = ally_grit_badges if side_name == "player" else enemy_grit_badges
 		"ward":
 			badges = ally_ward_badges if side_name == "player" else enemy_ward_badges
+		"cover":
+			badges = ally_cover_badges if side_name == "player" else enemy_cover_badges
 	if slot < 0 or slot >= badges.size():
 		return null
 	return badges[slot]
@@ -1469,6 +1671,11 @@ func preview_player_ability(ability: AbilityDefinition) -> Dictionary:
 	var sim_actor := _find_clone(sim_allies, actor)
 	var preview_target := _preview_target_for(ability, sim_actor, sim_allies, sim_enemies)
 	_normalize_combatant_ward(preview_target)
+	var intended_target := preview_target
+	# Immediate attacks redirect Cover now. Delayed spells keep the original
+	# target until resolve, because Cover can expire on the coverer's next turn.
+	if ability.damage > 0 and ability.delivery != AbilityDefinition.Delivery.DELAYED:
+		preview_target = _redirect_cover_in_sides(preview_target, sim_allies, sim_enemies)
 	var preview := {
 		"ability_name": ability.ability_name,
 		"damage_total": 0,
@@ -1479,15 +1686,22 @@ func preview_player_ability(ability: AbilityDefinition) -> Dictionary:
 		"hit_damages": [],
 		"hit_results": [],
 		"shield_absorbed": 0,
+		"shield_regen": 0,
 		"grit_reduced": 0,
 		"damage_after_defenses": 0,
+		"attacker_drain": 0,
 		"cast_only": false,
 		"cast_momentum": int(sim_actor["momentum"]),
 		"player_momentum_before": int(sim_actor["momentum"]),
 		"enemy_momentum_before": int(preview_target.get("momentum", 0)),
 		"effect_text": "",
-		"target_name": str(preview_target.get("name", "")),
+		"target_name": str(intended_target.get("name", "")),
+		"redirected_to": "",
+		"intended_target_name": str(intended_target.get("name", "")),
 	}
+	if not _is_same_fighter(intended_target, preview_target):
+		preview["redirected_to"] = str(preview_target.get("name", ""))
+		preview["target_name"] = str(preview_target.get("name", ""))
 
 	var previous_log := combat_log_enabled
 	var previous_feedback := hit_feedback_enabled
@@ -1497,6 +1711,9 @@ func preview_player_ability(ability: AbilityDefinition) -> Dictionary:
 	if ability.ward_amount > 0 and _has_ward(preview_target):
 		preview["effect_text"] = "Already warded"
 		preview["already_warded"] = true
+	elif ability.cover_amount > 0 and (_is_same_fighter(sim_actor, preview_target) or not _has_other_living_ally(sim_actor, sim_allies)):
+		preview["effect_text"] = "Pick another ally"
+		preview["cover_blocked"] = true
 	elif ability.delivery == AbilityDefinition.Delivery.DELAYED:
 		preview["cast_only"] = true
 		preview["cast_momentum"] = int(sim_actor["momentum"])
@@ -1504,16 +1721,29 @@ func preview_player_ability(ability: AbilityDefinition) -> Dictionary:
 		sim_actor["pending_spells"].append({
 			"ability": ability,
 			"target_is_enemy": ability.category == AbilityDefinition.Category.OFFENSIVE,
-			"target_slot": int(preview_target.get("slot", 0)),
+			"target_slot": int(intended_target.get("slot", 0)),
 			"momentum_at_cast": preview["cast_momentum"],
 		})
 		round_reset = _refresh_round_for_sides(sim_allies, sim_enemies)
 		# Resolve damage is preview-only. The live board stays at post-cast state
 		# because the spell does not hit until the caster's next turn.
-		var resolve_target := _clone_combatant(preview_target)
+		var resolve_live_target := intended_target
+		if ability.damage > 0:
+			var covered_resolve := _redirect_cover_in_sides(intended_target, sim_allies, sim_enemies)
+			if not _is_same_fighter(intended_target, covered_resolve) \
+					and _cover_still_active_at_spell_resolve(sim_actor, covered_resolve):
+				resolve_live_target = covered_resolve
+				preview["redirected_to"] = str(covered_resolve.get("name", ""))
+				preview["target_name"] = str(covered_resolve.get("name", ""))
+				preview_target = covered_resolve
+		var resolve_target := _clone_combatant(resolve_live_target)
+		var momentum_after_cast := int(sim_actor["momentum"])
 		_accumulate_hit_preview(preview, sim_actor, resolve_target, ability, int(preview["cast_momentum"]))
+		# Cast previews keep post-cast Momentum. Ward drain happens when the spell resolves.
+		sim_actor["momentum"] = momentum_after_cast
+		preview["attacker_drain"] = int(preview.get("attacker_drain", 0))
 	else:
-		_simulate_execute_ability(sim_actor, preview_target, ability, preview)
+		_simulate_execute_ability(sim_actor, preview_target, ability, preview, sim_allies, sim_enemies)
 		round_reset = _refresh_round_for_sides(sim_allies, sim_enemies)
 	combat_log_enabled = previous_log
 	hit_feedback_enabled = previous_feedback
@@ -1572,7 +1802,9 @@ func _preview_next_action(
 
 func format_ability_preview(preview: Dictionary) -> String:
 	var parts: Array[String] = [str(preview["ability_name"])]
-	if not str(preview.get("target_name", "")).is_empty() and (allies.size() > 1 or enemies.size() > 1):
+	if not str(preview.get("redirected_to", "")).is_empty():
+		parts.append("Cover redirects to " + str(preview["redirected_to"]))
+	elif not str(preview.get("target_name", "")).is_empty() and (allies.size() > 1 or enemies.size() > 1):
 		parts.append("vs " + str(preview["target_name"]))
 	if bool(preview.get("cast_only", false)):
 		parts.append("Cast now")
@@ -1602,6 +1834,8 @@ func _damage_preview_text(preview: Dictionary) -> String:
 		and int(preview.get("warded_hits", 0)) == hit_damages.size()
 	if all_warded:
 		damage_text = "Blocked by WARD"
+		if int(preview.get("attacker_drain", 0)) > 0:
+			damage_text += " · attacker -%d Mom" % int(preview["attacker_drain"])
 	elif _preview_used_defenses(preview):
 		var after_text := incoming_text
 		if hit_results.size() > 1:
@@ -1624,6 +1858,10 @@ func _damage_preview_text(preview: Dictionary) -> String:
 		damage_text += "  OVERWHELM on %d/%d hits" % [overwhelming_hits, total_hits]
 	if int(preview.get("warded_hits", 0)) > 0 and not all_warded:
 		damage_text += "  WARD blocks %d" % int(preview["warded_hits"])
+		if int(preview.get("attacker_drain", 0)) > 0:
+			damage_text += " · attacker -%d Mom" % int(preview["attacker_drain"])
+	if int(preview.get("shield_regen", 0)) > 0:
+		damage_text += "  Shield +%d" % int(preview["shield_regen"])
 	return damage_text
 
 
@@ -1655,7 +1893,9 @@ func _simulate_execute_ability(
 	user: Dictionary,
 	target: Dictionary,
 	ability: AbilityDefinition,
-	preview: Dictionary
+	preview: Dictionary,
+	sim_allies: Array = [],
+	sim_enemies: Array = []
 ) -> void:
 	if ability.momentum_bonus > 0:
 		user["momentum"] = int(user["momentum"]) + ability.momentum_bonus
@@ -1668,8 +1908,12 @@ func _simulate_execute_ability(
 			target["shield"] = int(target["shield"]) + ability.shield_amount
 			effects.append("+%d Shield" % ability.shield_amount)
 		if ability.grit_amount > 0:
-			target["grit"] = ability.grit_amount
-			effects.append("Grit %d" % ability.grit_amount)
+			var before_bonus := _round_grit_bonus(target)
+			_apply_grit_bonus(target, ability.grit_amount)
+			if int(ability.grit_amount) > before_bonus:
+				effects.append("Grit +%d" % ability.grit_amount)
+			else:
+				effects.append("Grit +%d (no change)" % ability.grit_amount)
 		if ability.ward_amount > 0:
 			_normalize_combatant_ward(target)
 			if _has_ward(target):
@@ -1678,6 +1922,13 @@ func _simulate_execute_ability(
 				return
 			target["wards"] = 1
 			effects.append("Ward")
+		if ability.cover_amount > 0:
+			if _is_same_fighter(user, target):
+				preview["effect_text"] = "Pick another ally"
+				preview["cover_blocked"] = true
+				return
+			_apply_cover_in_sides(user, target, sim_allies, sim_enemies)
+			effects.append("Cover " + str(target.get("name", "ally")))
 		preview["effect_text"] = ", ".join(effects)
 		user["momentum"] = int(user["momentum"]) - ability.momentum_cost
 
@@ -1704,25 +1955,26 @@ func _accumulate_hit_preview(
 			preview["normal_hits"] = int(preview["normal_hits"]) + 1
 		var wards_before := int(target["wards"])
 		var shield_before := int(target["shield"])
-		var grit_before := int(target["grit"])
 		var health_before := int(target["health"])
-		_apply_damage(target, damage)
+		var hit_outcome := _apply_damage(target, damage, user)
 		var hp_lost := health_before - int(target["health"])
 		preview["hp_lost"] = int(preview["hp_lost"]) + hp_lost
-		var hit_result := _hit_defense_result(
-			damage,
-			wards_before,
-			shield_before,
-			grit_before,
-			int(target["shield"]),
-			hp_lost
-		)
+		var hit_result := {
+			"incoming": damage,
+			"warded": bool(hit_outcome.get("warded", false)),
+			"shield_absorbed": int(hit_outcome.get("shield_absorbed", 0)),
+			"shield_regen": int(hit_outcome.get("shield_regen", 0)),
+			"grit_reduced": 0,
+			"remaining": 0 if bool(hit_outcome.get("warded", false)) else maxi(0, damage - int(hit_outcome.get("shield_absorbed", 0))),
+			"hp_lost": hp_lost,
+		}
 		preview["hit_results"].append(hit_result)
 		preview["shield_absorbed"] = int(preview["shield_absorbed"]) + int(hit_result["shield_absorbed"])
-		preview["grit_reduced"] = int(preview["grit_reduced"]) + int(hit_result["grit_reduced"])
+		preview["shield_regen"] = int(preview.get("shield_regen", 0)) + int(hit_result["shield_regen"])
 		preview["damage_after_defenses"] = int(preview["damage_after_defenses"]) + int(hit_result["remaining"])
-		if wards_before > 0:
+		if wards_before > 0 or bool(hit_outcome.get("warded", false)):
 			preview["warded_hits"] = int(preview["warded_hits"]) + 1
+			preview["attacker_drain"] = int(preview.get("attacker_drain", 0)) + int(hit_outcome.get("attacker_drain", 0))
 		if pay_momentum and ability.momentum_cost_per_hit:
 			user["momentum"] = int(user["momentum"]) - ability.momentum_cost
 	if pay_momentum and not ability.momentum_cost_per_hit:
@@ -1760,6 +2012,307 @@ func _hit_defense_result(
 	return result
 
 
+func _update_cast_markers(
+	combatant: Dictionary,
+	cast_labels: Array[Label],
+	targeted_labels: Array[Label],
+	index: int,
+	living: bool
+) -> void:
+	if index < cast_labels.size() and cast_labels[index] != null:
+		var cast_text := _casting_marker_text(combatant) if living else ""
+		cast_labels[index].text = cast_text
+		cast_labels[index].visible = false
+	if index < targeted_labels.size() and targeted_labels[index] != null:
+		var targeted_text := _targeted_marker_text(combatant) if living else ""
+		targeted_labels[index].text = targeted_text
+		# If the fighter is also casting, keep the targeted warning on the status line's neighbor via clip-safe badge text.
+		targeted_labels[index].visible = false
+
+
+func _casting_marker_text(combatant: Dictionary) -> String:
+	var pending_spells: Array = combatant.get("pending_spells", [])
+	if pending_spells.is_empty():
+		return ""
+	var pending: Dictionary = pending_spells[0]
+	var ability: AbilityDefinition = pending.get("ability")
+	var spell_name := ability.ability_name if ability != null else "Spell"
+	var target := _resolve_spell_target(pending)
+	return "Casting %s -> %s" % [spell_name, str(target.get("name", "target"))]
+
+
+func _targeted_marker_text(combatant: Dictionary) -> String:
+	for caster in allies + enemies:
+		if not _is_living(caster):
+			continue
+		for pending in caster.get("pending_spells", []):
+			var target := _resolve_spell_target(pending)
+			if _is_same_fighter(target, combatant):
+				var ability: AbilityDefinition = pending.get("ability")
+				var spell_name := ability.ability_name if ability != null else "Spell"
+				return "Targeted by %s" % spell_name
+	return ""
+
+
+func _cover_badge_label(coverer: Dictionary) -> String:
+	var coverer_name := str(coverer.get("name", "ally"))
+	if _is_crowded_layout():
+		return "Covered"
+	return "Covered by %s" % coverer_name
+
+
+func _cover_badge_tooltip(coverer: Dictionary) -> String:
+	return "Covered by %s. The next single-target attack aimed here is redirected to them." % str(coverer.get("name", "an ally"))
+
+
+func _normalize_combatant_cover(combatant: Dictionary) -> void:
+	if not combatant.has("covered_by_side"):
+		combatant["covered_by_side"] = ""
+	if not combatant.has("covered_by_slot"):
+		combatant["covered_by_slot"] = -1
+	if str(combatant.get("covered_by_side", "")).is_empty():
+		combatant["covered_by_slot"] = -1
+
+
+func _is_covered(combatant: Dictionary) -> bool:
+	_normalize_combatant_cover(combatant)
+	return not str(combatant.get("covered_by_side", "")).is_empty() \
+		and int(combatant.get("covered_by_slot", -1)) >= 0
+
+
+func _side_fighters(side_name: String) -> Array:
+	return allies if side_name == "player" else enemies
+
+
+func _fighter_on_side(side_name: String, slot: int) -> Dictionary:
+	var side_list := _side_fighters(side_name)
+	if slot < 0 or slot >= side_list.size():
+		return {}
+	return side_list[slot]
+
+
+func _coverer_of(combatant: Dictionary) -> Dictionary:
+	if not _is_covered(combatant):
+		return {}
+	return _fighter_on_side(str(combatant.get("covered_by_side", "")), int(combatant.get("covered_by_slot", -1)))
+
+
+func _effective_defender(target: Dictionary) -> Dictionary:
+	return _redirect_cover(target)
+
+
+func _redirect_cover(target: Dictionary) -> Dictionary:
+	return _redirect_cover_in_sides(target, allies, enemies)
+
+
+func _cover_still_active_at_spell_resolve(caster: Dictionary, coverer: Dictionary) -> bool:
+	if not _is_living(caster) or not _is_living(coverer):
+		return false
+	# Cover ends at the start of the coverer's next turn. If that turn comes
+	# before the caster resolves, the spell hits the original target.
+	return not _is_better_actor(coverer, caster)
+
+
+func _redirect_cover_in_sides(target: Dictionary, sim_allies: Array, sim_enemies: Array) -> Dictionary:
+	if target.is_empty() or not _is_covered(target):
+		return target
+	var cover_side := str(target.get("covered_by_side", ""))
+	var cover_slot := int(target.get("covered_by_slot", -1))
+	var side_list: Array = sim_allies if cover_side == "player" else sim_enemies
+	if cover_slot < 0 or cover_slot >= side_list.size():
+		return target
+	var coverer: Dictionary = side_list[cover_slot]
+	if not _is_living(coverer) or _is_same_fighter(coverer, target):
+		return target
+	return coverer
+
+
+func _clear_cover_on(combatant: Dictionary) -> void:
+	combatant["covered_by_side"] = ""
+	combatant["covered_by_slot"] = -1
+
+
+func _clear_covers_provided_by(coverer: Dictionary) -> void:
+	var cover_side := str(coverer.get("side", ""))
+	var cover_slot := int(coverer.get("slot", -1))
+	for combatant in allies + enemies:
+		if str(combatant.get("covered_by_side", "")) == cover_side \
+				and int(combatant.get("covered_by_slot", -1)) == cover_slot:
+			_clear_cover_on(combatant)
+
+
+func _apply_cover(coverer: Dictionary, ally: Dictionary) -> void:
+	_apply_cover_in_sides(coverer, ally, allies, enemies)
+
+
+func _apply_cover_in_sides(coverer: Dictionary, ally: Dictionary, sim_allies: Array, sim_enemies: Array) -> void:
+	_clear_covers_provided_by_in_sides(coverer, sim_allies, sim_enemies)
+	_clear_cover_on(ally)
+	ally["covered_by_side"] = str(coverer.get("side", ""))
+	ally["covered_by_slot"] = int(coverer.get("slot", -1))
+
+
+func _clear_covers_provided_by_in_sides(coverer: Dictionary, sim_allies: Array, sim_enemies: Array) -> void:
+	var cover_side := str(coverer.get("side", ""))
+	var cover_slot := int(coverer.get("slot", -1))
+	for combatant in sim_allies + sim_enemies:
+		if str(combatant.get("covered_by_side", "")) == cover_side \
+				and int(combatant.get("covered_by_slot", -1)) == cover_slot:
+			_clear_cover_on(combatant)
+
+
+func _expire_covers_for_actor(actor: Dictionary) -> void:
+	_clear_covers_provided_by(actor)
+
+
+func _expire_stale_covers() -> void:
+	for combatant in allies + enemies:
+		if not _is_covered(combatant):
+			continue
+		var coverer := _coverer_of(combatant)
+		if coverer.is_empty() or not _is_living(coverer) or not _is_living(combatant):
+			_clear_cover_on(combatant)
+
+
+func _has_other_living_ally(actor: Dictionary, side_list: Array) -> bool:
+	for combatant in side_list:
+		if _is_living(combatant) and not _is_same_fighter(combatant, actor):
+			return true
+	return false
+
+
+func _cover_needs_ally_for(ability: AbilityDefinition) -> bool:
+	if ability == null or ability.cover_amount <= 0:
+		return false
+	var actor := _active_combatant()
+	var target := _target_for_ability(actor, ability)
+	return _is_same_fighter(actor, target) or not _has_other_living_ally(actor, allies if str(actor.get("side", "")) == "player" else enemies)
+
+
+func _allies_of(actor: Dictionary) -> Array:
+	return allies if str(actor.get("side", "player")) == "player" else enemies
+
+
+func _threatened_allies(actor: Dictionary) -> Array:
+	var threatened: Array = []
+	var seen: Dictionary = {}
+	for caster in allies + enemies:
+		if not _is_living(caster):
+			continue
+		if str(caster.get("side", "")) == str(actor.get("side", "")):
+			continue
+		for pending in caster.get("pending_spells", []):
+			var target := _resolve_spell_target(pending)
+			if str(target.get("side", "")) != str(actor.get("side", "")):
+				continue
+			if not _is_living(target):
+				continue
+			var key := "%s_%d" % [str(target.get("side", "")), int(target.get("slot", 0))]
+			if seen.has(key):
+				continue
+			seen[key] = true
+			threatened.append(target)
+	return threatened
+
+
+func _choose_enemy_support_target(user: Dictionary, ability: AbilityDefinition) -> Dictionary:
+	var threatened := _threatened_allies(user)
+	if ability.ward_amount > 0:
+		for ally in threatened:
+			if not _has_ward(ally):
+				return ally
+		return user
+	if ability.cover_amount > 0:
+		for ally in threatened:
+			if not _is_same_fighter(ally, user):
+				return ally
+		var best: Dictionary = {}
+		for ally in _allies_of(user):
+			if not _is_living(ally) or _is_same_fighter(ally, user):
+				continue
+			if best.is_empty() or int(ally["health"]) < int(best["health"]):
+				best = ally
+		return best if not best.is_empty() else user
+	if ability.shield_amount > 0:
+		for ally in threatened:
+			return ally
+		return user
+	return user
+
+
+func _enemy_can_use_support_ability(actor: Dictionary, ability: AbilityDefinition) -> bool:
+	if int(actor.get("momentum", 0)) < int(ability.momentum_cost) and ability.category != AbilityDefinition.Category.OFFENSIVE:
+		return false
+	if ability.ward_amount > 0:
+		var target := _choose_enemy_support_target(actor, ability)
+		return not _has_ward(target)
+	if ability.cover_amount > 0:
+		var cover_target := _choose_enemy_support_target(actor, ability)
+		return not cover_target.is_empty() and not _is_same_fighter(actor, cover_target)
+	if ability.grit_amount > 0:
+		var grit_target := _choose_enemy_support_target(actor, ability)
+		return int(ability.grit_amount) > _round_grit_bonus(grit_target)
+	return true
+
+
+func _enemy_save_ability(actor: Dictionary) -> AbilityDefinition:
+	var threatened := _threatened_allies(actor)
+	if threatened.is_empty():
+		return null
+	for ability in actor["abilities"]:
+		if ability.ward_amount > 0 and int(actor.get("momentum", 0)) >= ability.momentum_cost:
+			var ward_target := _choose_enemy_support_target(actor, ability)
+			if not _has_ward(ward_target):
+				return ability
+	for ability in actor["abilities"]:
+		if ability.cover_amount > 0 and int(actor.get("momentum", 0)) >= ability.momentum_cost:
+			var cover_target := _choose_enemy_support_target(actor, ability)
+			if not cover_target.is_empty() and not _is_same_fighter(actor, cover_target):
+				return ability
+	return null
+
+
+func _play_ward_drain_feedback(attacker: Dictionary) -> void:
+	if attacker.is_empty():
+		return
+	var event := {
+		"target_side": str(attacker.get("side", "")),
+		"target_slot": int(attacker.get("slot", 0)),
+		"text": "-%d" % WARD_ATTACKER_MOMENTUM_DRAIN,
+		"overwhelming": false,
+		"hit_index": 0,
+		"incoming_damage": 0,
+		"hp_lost": 0,
+		"warded": true,
+		"flash": "regular",
+		"ward_drain": true,
+	}
+	hit_feedback_events.append(event)
+	if not hit_feedback_enabled or hit_feedback_layer == null or not is_inside_tree():
+		return
+	_spawn_floating_damage(attacker, "-%d" % WARD_ATTACKER_MOMENTUM_DRAIN, false, 0, true)
+
+
+func _normalize_combatant_grit(combatant: Dictionary) -> void:
+	if not combatant.has("grit"):
+		combatant["grit"] = maxi(0, int(combatant.get("skill", 0)))
+	combatant["grit"] = maxi(0, int(combatant.get("grit", 0)))
+	combatant["round_grit_bonus"] = maxi(0, int(combatant.get("round_grit_bonus", 0)))
+
+
+func _base_grit(combatant: Dictionary) -> int:
+	return maxi(0, int(combatant.get("grit", 0)))
+
+
+func _round_grit_bonus(combatant: Dictionary) -> int:
+	return maxi(0, int(combatant.get("round_grit_bonus", 0)))
+
+
+func _apply_grit_bonus(target: Dictionary, amount: int) -> void:
+	_normalize_combatant_grit(target)
+	target["round_grit_bonus"] = maxi(_round_grit_bonus(target), maxi(0, amount))
+
+
 func _normalize_combatant_motive(combatant: Dictionary) -> void:
 	combatant["motive"] = maxi(1, int(combatant.get("motive", 1)))
 
@@ -1787,10 +2340,15 @@ func _refresh_ability_button_states() -> void:
 		if not (child is Button) or not child.has_meta("ability"):
 			continue
 		var ability: AbilityDefinition = child.get_meta("ability")
-		var blocked := _ward_already_active_for(ability)
+		var blocked := _ward_already_active_for(ability) or _cover_needs_ally_for(ability)
 		child.disabled = false
 		child.modulate = Color(0.55, 0.55, 0.55) if blocked else Color.WHITE
-		child.tooltip_text = "Already warded" if blocked else ""
+		if _ward_already_active_for(ability):
+			child.tooltip_text = "Already warded"
+		elif _cover_needs_ally_for(ability):
+			child.tooltip_text = "Pick another ally"
+		else:
+			child.tooltip_text = ""
 
 
 func _clone_combatant(combatant: Dictionary) -> Dictionary:

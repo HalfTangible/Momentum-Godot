@@ -7,6 +7,7 @@ class_name CharacterSheet
 @export_range(1, 999) var motive: int = 10
 @export_range(0, 999) var means: int = 10
 @export_range(0, 999) var skill: int = 3
+@export_range(0, 999) var grit: int = 3
 @export var abilities: Array[AbilityDefinition] = []
 
 
@@ -21,7 +22,10 @@ func create_runtime_combatant() -> Dictionary:
 		"skill": skill,
 		"shield": 0,
 		"wards": 0,
-		"grit": 0,
+		"grit": maxi(0, grit),
+		"round_grit_bonus": 0,
+		"covered_by_side": "",
+		"covered_by_slot": -1,
 		"abilities": abilities.duplicate(),
 		"pending_spells": [],
 	}

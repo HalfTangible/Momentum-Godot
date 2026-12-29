@@ -285,6 +285,7 @@ func _make_slot_panel(parent: Control, is_player: bool, slot: int) -> Dictionary
 		"health": null,
 		"momentum": null,
 		"skill": null,
+		"grit": null,
 		"motive": null,
 		"shield": null,
 		"wards": null,
@@ -299,6 +300,7 @@ func _make_slot_panel(parent: Control, is_player: bool, slot: int) -> Dictionary
 	column.add_child(row_b)
 	fields["momentum"] = _add_compact_spin(row_b, "Mom", -99, 999, 10)
 	fields["skill"] = _add_compact_spin(row_b, "Sk", 0, 99, 3)
+	fields["grit"] = _add_compact_spin(row_b, "Gr", 0, 99, 3)
 	var row_c := HBoxContainer.new()
 	row_c.add_theme_constant_override("separation", 3)
 	column.add_child(row_c)
@@ -396,6 +398,7 @@ func _apply_preset(fields: Dictionary, preset_id: String) -> void:
 	fields["health"].value = sheet.max_health
 	fields["momentum"].value = sheet.starting_momentum
 	fields["skill"].value = sheet.skill
+	fields["grit"].value = maxi(0, sheet.grit)
 	fields["motive"].value = maxi(1, sheet.motive)
 	fields["shield"].value = 0
 	fields["wards"].button_pressed = false
@@ -411,6 +414,7 @@ func _apply_setup(fields: Dictionary, setup: Dictionary) -> void:
 	fields["momentum"].value = int(setup.get("momentum", 10))
 	fields["skill"].value = int(setup.get("skill", 3))
 	var sheet: CharacterSheet = load(_preset_by_id(preset_id)["path"])
+	fields["grit"].value = maxi(0, int(setup.get("grit", sheet.grit)))
 	fields["motive"].value = maxi(1, int(setup.get("motive", sheet.motive)))
 	fields["shield"].value = int(setup.get("shield", 0))
 	fields["wards"].button_pressed = GameState.clamp_ward(setup.get("wards", 0)) > 0
@@ -456,6 +460,7 @@ func _collect_setup(fields: Dictionary) -> Dictionary:
 		"health": clampi(int(fields["health"].value), 0, max_health),
 		"momentum": int(fields["momentum"].value),
 		"skill": int(fields["skill"].value),
+		"grit": maxi(0, int(fields["grit"].value)),
 		"motive": maxi(1, int(fields["motive"].value)),
 		"shield": int(fields["shield"].value),
 		"wards": 1 if fields["wards"].button_pressed else 0,

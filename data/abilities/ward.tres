@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 ability_name = "Ward"
-description = "Cancel the next individual hit. A multihit continues after the ward breaks."
+description = "Cancel the next individual hit and drain Momentum from the attacker. A multihit continues after the ward breaks."
 category = 2
 momentum_cost = 3
 ward_amount = 1

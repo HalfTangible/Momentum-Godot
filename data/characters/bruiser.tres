@@ -1,11 +1,12 @@
-[gd_resource type="Resource" script_class="CharacterSheet" load_steps=7 format=3]
+[gd_resource type="Resource" script_class="CharacterSheet" load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://scripts/character_sheet.gd" id="1"]
 [ext_resource type="Resource" path="res://data/abilities/heavy_attack.tres" id="2"]
 [ext_resource type="Resource" path="res://data/abilities/basic_attack.tres" id="3"]
 [ext_resource type="Resource" path="res://data/abilities/shield.tres" id="4"]
 [ext_resource type="Resource" path="res://data/abilities/grit.tres" id="5"]
-[ext_resource type="Script" path="res://scripts/ability_definition.gd" id="6"]
+[ext_resource type="Resource" path="res://data/abilities/cover.tres" id="6"]
+[ext_resource type="Script" path="res://scripts/ability_definition.gd" id="7"]
 
 [resource]
 script = ExtResource("1")
@@ -15,4 +16,5 @@ starting_momentum = 6
 motive = 14
 means = 12
 skill = 2
-abilities = Array[ExtResource("6")]([ExtResource("2"), ExtResource("3"), ExtResource("4"), ExtResource("5")])
+grit = 2
+abilities = Array[ExtResource("7")]([ExtResource("2"), ExtResource("3"), ExtResource("4"), ExtResource("5"), ExtResource("6")])

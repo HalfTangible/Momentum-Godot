@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 ability_name = "Shield"
-description = "Gain temporary shield that absorbs damage before Health."
+description = "Gain temporary shield that absorbs damage before Health. A surviving Shield recovers 1 after a hit."
 category = 1
 momentum_cost = 3
 shield_amount = 10
