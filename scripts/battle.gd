@@ -1544,6 +1544,10 @@ func _status_text(combatant: Dictionary) -> String:
 	var grit_text := "Gr %d" % _base_grit(combatant)
 	if _round_grit_bonus(combatant) > 0:
 		grit_text += "+%d" % _round_grit_bonus(combatant)
+	if _is_crowded_layout():
+		return "Mom%d Sk%d %s Mot%d" % [
+			combatant["momentum"], combatant["skill"], grit_text.replace(" ", ""), combatant["motive"]
+		]
 	return "Mom %d  Sk %d  %s  Mot %d" % [
 		combatant["momentum"], combatant["skill"], grit_text, combatant["motive"]
 	]
