@@ -34,11 +34,13 @@ the editor from `scenes/maps/map_template.tscn`; see `docs/map-painting.md`.
 - Momentum-based turn order across up to 4v4 living fighters. The player side
   wins Momentum ties, then the lowest slot on that side acts. An attack
   overwhelms when
-  `user Momentum + user Skill >= target Momentum + 2 * target Skill + target Grit`;
-  overwhelming damage is doubled. Grit raises that threshold until New Round.
+  `attacker Momentum + attacker Skill >= target Momentum + target Skill + target effective Grit`;
+  overwhelming damage is doubled. Effective Grit is the fighter's base Grit
+  plus a round bonus. Sheets currently set base Grit equal to Skill.
 - A New Round refresh triggers whenever any single living fighter's Momentum is
-  `<= 0`. Every living fighter gains `+Motive` (still at least 1) and Grit
-  resets to 0. KO'd fighters are excluded from turns, targeting, and refreshes.
+  `<= 0`. Every living fighter gains `+Motive` (still at least 1) and the round
+  Grit bonus resets to 0. Base Grit does not reset. KO'd fighters are excluded
+  from turns, targeting, and refreshes.
 - Multi-hit attacks check Overwhelm for each hit and spend their configured
   Momentum cost per hit. A Ward is on or off: it cancels the next hit, drains
   2 Momentum from the attacker, then turns off. A fighter who is already warded
@@ -58,8 +60,10 @@ the editor from `scenes/maps/map_template.tscn`; see `docs/map-painting.md`.
   Combo, Firebolt, Heavy Attack, Shield, Grit, Ward, Cover, and Arcane Shield.
 - Reusable Godot `CharacterSheet` and `AbilityDefinition` resources in `data/`
   drive the Hero and the Goblin, Wolf, Slime, Assassin, and Bruiser profiles.
-- Combat cards show Skill, Motive, and the Momentum needed to Overwhelm. Active
-  Shield and Grit defenses appear as colored badges with their current values.
+- Combat cards show Momentum, Skill, Grit, Motive, and the Momentum needed to
+  Overwhelm. Grit reads `Gr 3`, or `Gr 3+2` while a round bonus is active. The
+  Grit badge appears only for that round bonus. Active Shield defenses appear
+  as colored badges with their current values.
   A Ward badge shows just `Ward` while that fighter is warded. Badges hide when
   the defense is off. Hover a badge for a short explanation of what it does.
 - Hover an ability to preview expected damage, Overwhelm, remaining Momentum,
@@ -110,7 +114,7 @@ Open `scenes/debug/combat_test_room.tscn` in Redot or Godot and run the current
 scene with **F6**. Use **1v1 Classic**, **2v2 Frontline + Assassin**, or
 **4v4 Full Party**, or add/remove slots yourself. Choose a character sheet for
 each slot, including Hero, Vanguard, Mage, Scout, Assassin, and Bruiser.
-Override Health, Momentum, Skill, Motive, Shield, and the Ward toggle, then press
+Override Health, Momentum, Skill, Grit, Motive, Shield, and the Ward toggle, then press
 **Start Fight**. The room launches `scenes/battle.tscn`, so the fight uses the
 live combat rules. After a test fight, **Rematch (Same Values)** repeats the
 same starting numbers and **Edit Values** returns to the setup screen.

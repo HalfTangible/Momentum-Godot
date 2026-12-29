@@ -76,7 +76,7 @@ func _run_checks() -> void:
 		return
 
 	party_battle.allies[0]["shield"] = 10
-	party_battle.allies[1]["grit"] = 2
+	party_battle.allies[1]["round_grit_bonus"] = 2
 	party_battle.allies[2]["wards"] = 1
 	party_battle.allies[2]["covered_by_side"] = "player"
 	party_battle.allies[2]["covered_by_slot"] = 1
@@ -88,9 +88,9 @@ func _run_checks() -> void:
 	}]
 	party_battle.enemies[0]["shield"] = 8
 	party_battle.enemies[1]["wards"] = 1
-	party_battle.enemies[2]["grit"] = 2
+	party_battle.enemies[2]["round_grit_bonus"] = 2
 	party_battle.enemies[3]["shield"] = 6
-	party_battle.enemies[3]["grit"] = 2
+	party_battle.enemies[3]["round_grit_bonus"] = 2
 	party_battle.enemies[3]["wards"] = 1
 	party_battle._update_combatant_cards()
 	await process_frame

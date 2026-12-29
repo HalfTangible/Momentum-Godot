@@ -210,6 +210,7 @@ func _stamp_combatant(combatant: Dictionary, side_name: String, slot: int) -> Di
 	combatant["slot"] = slot
 	_normalize_combatant_motive(combatant)
 	_normalize_combatant_ward(combatant)
+	_normalize_combatant_grit(combatant)
 	_normalize_combatant_cover(combatant)
 	if not combatant.has("pending_spells"):
 		combatant["pending_spells"] = []
@@ -1170,13 +1171,21 @@ func _execute_ability(
 			_add_log(user["name"] + " shields " + str(target["name"]) + " for "
 				+ str(ability.shield_amount) + " Shield.")
 	if ability.grit_amount > 0:
-		target["grit"] = ability.grit_amount
+		var before_bonus := _round_grit_bonus(target)
+		_apply_grit_bonus(target, ability.grit_amount)
+		var raised := _round_grit_bonus(target) > before_bonus
 		if target == user or str(target.get("name", "")) == str(user.get("name", "")):
-			_add_log(user["name"] + " braces with Grit " + str(ability.grit_amount)
-				+ " against the next round of attacks.")
+			if raised:
+				_add_log(user["name"] + " braces with Grit +" + str(_round_grit_bonus(target)) + ".")
+			else:
+				_add_log(user["name"] + " braces with Grit +" + str(ability.grit_amount)
+					+ " (no change).")
+		elif raised:
+			_add_log(user["name"] + " braces " + str(target["name"]) + " with Grit +"
+				+ str(_round_grit_bonus(target)) + ".")
 		else:
-			_add_log(user["name"] + " braces " + str(target["name"]) + " with Grit "
-				+ str(ability.grit_amount) + " against the next round of attacks.")
+			_add_log(user["name"] + " braces " + str(target["name"]) + " with Grit +"
+				+ str(ability.grit_amount) + " (no change).")
 	var ward_blocked := false
 	if ability.ward_amount > 0:
 		_normalize_combatant_ward(target)
@@ -1207,12 +1216,17 @@ func _execute_ability(
 
 func _is_overwhelming(user: Dictionary, target: Dictionary, momentum_value: int) -> bool:
 	return momentum_value + int(user["skill"]) \
-		>= int(target["momentum"]) + int(target["skill"]) * 2 + int(target.get("grit", 0))
+		>= int(target["momentum"]) + int(target["skill"]) + effective_grit(target)
 
 
 func overwhelm_threshold(attacker: Dictionary, defender: Dictionary) -> int:
-	return int(defender["momentum"]) + int(defender["skill"]) * 2 \
-		+ int(defender.get("grit", 0)) - int(attacker["skill"])
+	return int(defender["momentum"]) + int(defender["skill"]) + effective_grit(defender) \
+		- int(attacker["skill"])
+
+
+func effective_grit(combatant: Dictionary) -> int:
+	_normalize_combatant_grit(combatant)
+	return _base_grit(combatant) + _round_grit_bonus(combatant)
 
 
 func _apply_damage(target: Dictionary, incoming_damage: int, attacker: Dictionary = {}) -> Dictionary:
@@ -1302,10 +1316,10 @@ func _refresh_round_for_sides(sim_allies: Array, sim_enemies: Array) -> bool:
 
 	for combatant in sim_allies:
 		if _is_living(combatant):
-			combatant["grit"] = 0
+			combatant["round_grit_bonus"] = 0
 	for combatant in sim_enemies:
 		if _is_living(combatant):
-			combatant["grit"] = 0
+			combatant["round_grit_bonus"] = 0
 
 	var index := 0
 	for combatant in sim_allies:
@@ -1526,8 +1540,12 @@ func _update_overwhelm_label(label: Label, attacker: Dictionary, defender: Dicti
 
 
 func _status_text(combatant: Dictionary) -> String:
-	return "Mom %d  Sk %d  Mot %d" % [
-		combatant["momentum"], combatant["skill"], combatant["motive"]
+	_normalize_combatant_grit(combatant)
+	var grit_text := "Gr %d" % _base_grit(combatant)
+	if _round_grit_bonus(combatant) > 0:
+		grit_text += "+%d" % _round_grit_bonus(combatant)
+	return "Mom %d  Sk %d  %s  Mot %d" % [
+		combatant["momentum"], combatant["skill"], grit_text, combatant["motive"]
 	]
 
 
@@ -1545,7 +1563,8 @@ func _update_defense_badges(
 	if index >= defense_rows.size():
 		return
 	var shield := int(combatant.get("shield", 0))
-	var grit := int(combatant.get("grit", 0))
+	_normalize_combatant_grit(combatant)
+	var grit := _round_grit_bonus(combatant)
 	_normalize_combatant_ward(combatant)
 	_normalize_combatant_cover(combatant)
 	var wards := 1 if _has_ward(combatant) else 0
@@ -1608,7 +1627,7 @@ func _defense_badge_tooltip(kind: String, value: int) -> String:
 		"shield":
 			return "Shield absorbs incoming damage before Health and recovers 1 after a surviving hit. Remaining: %d." % value
 		"grit":
-			return "Grit raises the Overwhelm threshold by %d until the next round." % value
+			return "Round Grit bonus +%d. Effective Grit is base Grit plus this bonus until New Round." % value
 		"ward":
 			return "Ward blocks the next hit, drains %d Momentum from the attacker, then breaks." % WARD_ATTACKER_MOMENTUM_DRAIN
 		"cover":
@@ -1885,8 +1904,12 @@ func _simulate_execute_ability(
 			target["shield"] = int(target["shield"]) + ability.shield_amount
 			effects.append("+%d Shield" % ability.shield_amount)
 		if ability.grit_amount > 0:
-			target["grit"] = ability.grit_amount
-			effects.append("Grit %d" % ability.grit_amount)
+			var before_bonus := _round_grit_bonus(target)
+			_apply_grit_bonus(target, ability.grit_amount)
+			if int(ability.grit_amount) > before_bonus:
+				effects.append("Grit +%d" % ability.grit_amount)
+			else:
+				effects.append("Grit +%d (no change)" % ability.grit_amount)
 		if ability.ward_amount > 0:
 			_normalize_combatant_ward(target)
 			if _has_ward(target):
@@ -2222,6 +2245,9 @@ func _enemy_can_use_support_ability(actor: Dictionary, ability: AbilityDefinitio
 	if ability.cover_amount > 0:
 		var cover_target := _choose_enemy_support_target(actor, ability)
 		return not cover_target.is_empty() and not _is_same_fighter(actor, cover_target)
+	if ability.grit_amount > 0:
+		var grit_target := _choose_enemy_support_target(actor, ability)
+		return int(ability.grit_amount) > _round_grit_bonus(grit_target)
 	return true
 
 
@@ -2261,6 +2287,26 @@ func _play_ward_drain_feedback(attacker: Dictionary) -> void:
 	if not hit_feedback_enabled or hit_feedback_layer == null or not is_inside_tree():
 		return
 	_spawn_floating_damage(attacker, "-%d" % WARD_ATTACKER_MOMENTUM_DRAIN, false, 0, true)
+
+
+func _normalize_combatant_grit(combatant: Dictionary) -> void:
+	if not combatant.has("grit"):
+		combatant["grit"] = maxi(0, int(combatant.get("skill", 0)))
+	combatant["grit"] = maxi(0, int(combatant.get("grit", 0)))
+	combatant["round_grit_bonus"] = maxi(0, int(combatant.get("round_grit_bonus", 0)))
+
+
+func _base_grit(combatant: Dictionary) -> int:
+	return maxi(0, int(combatant.get("grit", 0)))
+
+
+func _round_grit_bonus(combatant: Dictionary) -> int:
+	return maxi(0, int(combatant.get("round_grit_bonus", 0)))
+
+
+func _apply_grit_bonus(target: Dictionary, amount: int) -> void:
+	_normalize_combatant_grit(target)
+	target["round_grit_bonus"] = maxi(_round_grit_bonus(target), maxi(0, amount))
 
 
 func _normalize_combatant_motive(combatant: Dictionary) -> void:

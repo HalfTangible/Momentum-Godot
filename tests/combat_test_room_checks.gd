@@ -44,6 +44,14 @@ func _run_checks() -> void:
 	if not _expect(player_setup["health"] == 77 and player_setup["momentum"] == 18,
 			"The Quick Test room should collect custom player starting values."):
 		return
+	if not _expect(room.player_fields.has("grit") and int(player_setup.get("grit", -1)) == 3,
+			"Quick Test should default the Hero Grit input to the sheet Grit."):
+		return
+	room.player_fields["grit"].value = 6
+	player_setup = room.collect_player_setup()
+	if not _expect(int(player_setup["grit"]) == 6,
+			"Quick Test should collect a custom base Grit override."):
+		return
 	if not _expect(enemy_setup["preset"] == "assassin" and enemy_setup["motive"] == 3,
 			"The Quick Test room should collect the Assassin preset overrides."):
 		return
@@ -63,9 +71,10 @@ func _run_checks() -> void:
 			"A test fight should use the custom player Health values."):
 		return
 	if not _expect(int(battle.player["momentum"]) == 18 and int(battle.player["skill"]) == 4
+			and int(battle.player["grit"]) == 6
 			and int(battle.player["motive"]) == 6 and int(battle.player["shield"]) == 5
 			and int(battle.player["wards"]) == 1,
-			"A test fight should use the custom player Momentum, Skill, Motive, Shield, and Ward."):
+			"A test fight should use the custom player Momentum, Skill, Grit, Motive, Shield, and Ward."):
 		return
 	if not _expect(int(battle.enemy["health"]) == 60 and int(battle.enemy["momentum"]) == 21
 			and battle.enemy["name"] == "Assassin",
@@ -78,8 +87,9 @@ func _run_checks() -> void:
 	await process_frame
 	battle = current_scene
 	if not _expect(int(battle.player["health"]) == 77 and int(battle.player["momentum"]) == 18
-			and int(battle.enemy["momentum"]) == 21 and int(battle.player["wards"]) == 1,
-			"Rematch should restore the same custom starting values."):
+			and int(battle.enemy["momentum"]) == 21 and int(battle.player["wards"]) == 1
+			and int(battle.player["grit"]) == 6,
+			"Rematch should restore the same custom starting values, including Grit."):
 		return
 	if not _expect(int(game_state.combat_test_player_setup["shield"]) == int(rematch_setup["shield"]),
 			"Rematch should keep the stored Quick Test overrides."):
@@ -94,9 +104,10 @@ func _run_checks() -> void:
 		return
 	var restored_player: Dictionary = restored_room.collect_player_setup()
 	if not _expect(int(restored_player["health"]) == 77 and int(restored_player["momentum"]) == 18
+			and int(restored_player["grit"]) == 6
 			and int(restored_player["shield"]) == 5 and int(restored_player["wards"]) == 1
 			and restored_room.player_fields["wards"].button_pressed,
-			"Edit Values should restore the previous custom starting values, including Ward."):
+			"Edit Values should restore the previous custom starting values, including Grit and Ward."):
 		return
 	if not _expect(int(restored_room.player_fields["motive"].min_value) == 1
 			and int(restored_room.enemy_fields["motive"].min_value) == 1,
@@ -126,11 +137,13 @@ func _run_checks() -> void:
 	battle.enemy["max_health"] = 100
 	battle.enemy["shield"] = 0
 	battle.enemy["wards"] = 0
-	battle.enemy["grit"] = 0
+	battle.enemy["grit"] = 3
+	battle.enemy["round_grit_bonus"] = 0
 	battle.player["health"] = 100
 	battle.player["shield"] = 0
 	battle.player["wards"] = 0
-	battle.player["grit"] = 0
+	battle.player["grit"] = 3
+	battle.player["round_grit_bonus"] = 0
 	var heavy: AbilityDefinition = load("res://data/abilities/heavy_attack.tres")
 	var heavy_preview: Dictionary = battle.preview_player_ability(heavy)
 	if not _expect(int(heavy_preview["overwhelming_hits"]) == 1,
@@ -211,7 +224,7 @@ func _run_checks() -> void:
 	battle.enemy["motive"] = 10
 	battle.enemy["skill"] = 3
 	battle.enemy["health"] = 100
-	battle.enemy["grit"] = 2
+	battle.enemy["round_grit_bonus"] = 2
 	battle.enemy["wards"] = 0
 	battle.enemy["shield"] = 0
 	var refresh_preview: Dictionary = battle.preview_player_ability(firebolt)
@@ -229,7 +242,8 @@ func _run_checks() -> void:
 	battle.enemy["health"] = 10
 	battle.enemy["wards"] = 0
 	battle.enemy["shield"] = 0
-	battle.enemy["grit"] = 0
+	battle.enemy["grit"] = 3
+	battle.enemy["round_grit_bonus"] = 0
 	var lethal_cast_preview: Dictionary = battle.preview_player_ability(firebolt)
 	if not _expect(int(lethal_cast_preview["damage_total"]) == 20,
 			"A lethal Firebolt preview should still report resolve damage."):
@@ -419,7 +433,8 @@ func _run_checks() -> void:
 	battle.enemies[1]["health"] = 100
 	battle.enemies[1]["wards"] = 0
 	battle.enemies[1]["shield"] = 0
-	battle.enemies[1]["grit"] = 0
+	battle.enemies[1]["grit"] = 3
+	battle.enemies[1]["round_grit_bonus"] = 0
 	var slot_preview: Dictionary = battle.preview_player_ability(heavy)
 	if not _expect(str(slot_preview.get("target_name", "")) == "Wolf",
 			"Ability previews should use the currently selected enemy slot."):
@@ -429,7 +444,8 @@ func _run_checks() -> void:
 		return
 	battle.enemies[1]["shield"] = 22
 	battle.enemies[1]["wards"] = 0
-	battle.enemies[1]["grit"] = 0
+	battle.enemies[1]["grit"] = 3
+	battle.enemies[1]["round_grit_bonus"] = 0
 	battle.allies[0]["momentum"] = 20
 	var shielded_slot_preview: Dictionary = battle.preview_player_ability(heavy)
 	if not _expect(int(shielded_slot_preview["hp_lost"]) == 12
@@ -457,7 +473,8 @@ func _run_checks() -> void:
 	battle.enemies[1]["health"] = 10
 	battle.enemies[1]["wards"] = 0
 	battle.enemies[1]["shield"] = 0
-	battle.enemies[1]["grit"] = 0
+	battle.enemies[1]["grit"] = 3
+	battle.enemies[1]["round_grit_bonus"] = 0
 	battle.enemies[2]["momentum"] = 8
 	battle.enemies[3]["momentum"] = 9
 	var delayed_slot_preview: Dictionary = battle.preview_player_ability(firebolt)

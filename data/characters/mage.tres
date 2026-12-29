@@ -15,4 +15,5 @@ starting_momentum = 12
 motive = 8
 means = 14
 skill = 4
+grit = 4
 abilities = Array[ExtResource("6")]([ExtResource("2"), ExtResource("3"), ExtResource("5"), ExtResource("4")])

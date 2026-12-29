@@ -42,7 +42,7 @@ func _run_checks() -> void:
 
 	var defender: Dictionary = _combatant("Defender", 4)
 	defender["shield"] = 4
-	defender["grit"] = 2
+	defender["round_grit_bonus"] = 2
 	battle._apply_damage(defender, 10)
 	if not _expect(defender["health"] == 94, "Shield absorbs damage first, and Grit no longer reduces leftover damage."):
 		return
@@ -274,7 +274,7 @@ func _run_defense_preview_checks(battle) -> bool:
 	battle.enemies[0]["health"] = 100
 	battle.enemies[0]["shield"] = 22
 	battle.enemies[0]["wards"] = 0
-	battle.enemies[0]["grit"] = 0
+	battle.enemies[0]["round_grit_bonus"] = 0
 	battle.active_side = "player"
 	battle.active_slot = 0
 	battle.player_turn = true
@@ -306,7 +306,7 @@ func _run_defense_preview_checks(battle) -> bool:
 	battle.enemies[0]["momentum"] = 10
 	battle.enemies[0]["health"] = 100
 	battle.enemies[0]["shield"] = 0
-	battle.enemies[0]["grit"] = 2
+	battle.enemies[0]["round_grit_bonus"] = 2
 	battle.enemies[0]["wards"] = 0
 	var grit_preview: Dictionary = battle.preview_player_ability(basic)
 	if not _expect(int(grit_preview["damage_total"]) == 9
@@ -320,7 +320,7 @@ func _run_defense_preview_checks(battle) -> bool:
 		return false
 	live_enemy = _slot_combatant("Goblin", 10, "enemy", 0)
 	live_enemy["health"] = 100
-	live_enemy["grit"] = 2
+	live_enemy["round_grit_bonus"] = 2
 	battle.allies[0]["momentum"] = 10
 	battle._execute_ability(battle.allies[0], live_enemy, basic)
 	if not _expect(int(live_enemy["health"]) == 91,
@@ -330,7 +330,7 @@ func _run_defense_preview_checks(battle) -> bool:
 	battle.allies[0]["momentum"] = 10
 	battle.enemies[0]["health"] = 100
 	battle.enemies[0]["shield"] = 4
-	battle.enemies[0]["grit"] = 2
+	battle.enemies[0]["round_grit_bonus"] = 2
 	battle.enemies[0]["wards"] = 0
 	var stacked_preview: Dictionary = battle.preview_player_ability(basic)
 	if not _expect(int(stacked_preview["hp_lost"]) == 5
@@ -346,7 +346,7 @@ func _run_defense_preview_checks(battle) -> bool:
 	battle.enemies[0]["momentum"] = 20
 	battle.enemies[0]["health"] = 100
 	battle.enemies[0]["shield"] = 0
-	battle.enemies[0]["grit"] = 0
+	battle.enemies[0]["round_grit_bonus"] = 0
 	battle.enemies[0]["wards"] = 1
 	var ward_preview: Dictionary = battle.preview_player_ability(combo)
 	if not _expect(int(ward_preview["warded_hits"]) == 1 and int(ward_preview["hp_lost"]) == 6,
@@ -392,7 +392,7 @@ func _run_defense_badge_checks() -> bool:
 		return false
 
 	battle.allies[0]["shield"] = 10
-	battle.allies[1]["grit"] = 2
+	battle.allies[1]["round_grit_bonus"] = 2
 	battle.allies[2]["wards"] = 2
 	battle._update_combatant_cards()
 	if not _expect(int(battle.allies[2]["wards"]) == 1,
@@ -400,7 +400,7 @@ func _run_defense_badge_checks() -> bool:
 		return false
 	battle.enemies[0]["shield"] = 8
 	battle.enemies[1]["wards"] = 1
-	battle.enemies[2]["grit"] = 2
+	battle.enemies[2]["round_grit_bonus"] = 2
 	battle.enemies[3]["shield"] = 5
 	battle.enemies[3]["wards"] = 1
 	battle._update_combatant_cards()
@@ -426,7 +426,7 @@ func _run_defense_badge_checks() -> bool:
 			"Enemy defense badges should be as visible as ally badges."):
 		return false
 	if not _expect(str(battle.defense_badge("player", 0, "shield").tooltip_text).contains("Shield absorbs")
-			and str(battle.defense_badge("player", 1, "grit").tooltip_text).contains("Overwhelm threshold")
+			and str(battle.defense_badge("player", 1, "grit").tooltip_text).contains("Round Grit bonus")
 			and str(battle.defense_badge("enemy", 1, "ward").tooltip_text).contains("blocks the next hit"),
 			"Defense badges should explain Shield, Grit, and Ward on hover."):
 		return false
@@ -460,7 +460,7 @@ func _run_defense_badge_checks() -> bool:
 	var ward: AbilityDefinition = load("res://data/abilities/ward.tres")
 	battle.enemies[2]["health"] = 40
 	battle.enemies[2]["shield"] = 0
-	battle.enemies[2]["grit"] = 0
+	battle.enemies[2]["round_grit_bonus"] = 0
 	battle.enemies[2]["wards"] = 0
 	battle.enemies[2]["momentum"] = 10
 	battle.log_lines.clear()
@@ -488,7 +488,7 @@ func _run_defense_badge_checks() -> bool:
 			"The battle log should name Ward when an enemy prepares it."):
 		return false
 
-	battle.allies[1]["grit"] = 2
+	battle.allies[1]["round_grit_bonus"] = 2
 	battle.allies[1]["momentum"] = 0
 	battle.allies[1]["motive"] = 10
 	battle.allies[0]["momentum"] = 6
@@ -499,7 +499,7 @@ func _run_defense_badge_checks() -> bool:
 	battle.enemies[2]["momentum"] = 6
 	battle.enemies[3]["momentum"] = 6
 	battle._finish_action()
-	if not _expect(int(battle.allies[1]["grit"]) == 0 and _badge_hidden(battle, "player", 1, "grit"),
+	if not _expect(int(battle.allies[1]["round_grit_bonus"]) == 0 and _badge_hidden(battle, "player", 1, "grit"),
 			"Grit badges should hide when Grit resets on New Round."):
 		return false
 	if not _expect(_badge_shown(battle, "enemy", 2, "shield", 10)
@@ -679,13 +679,13 @@ func _run_defense_rework_checks(battle) -> bool:
 	battle.allies[0]["skill"] = 3
 	battle.enemies[0]["skill"] = 3
 	battle.enemies[0]["momentum"] = 10
-	battle.enemies[0]["grit"] = 0
+	battle.enemies[0]["round_grit_bonus"] = 0
 	if not _expect(battle.overwhelm_threshold(battle.allies[0], battle.enemies[0]) == 13,
-			"Without Grit, Overwhelm should still need target Momentum + 2 Skill - attacker Skill."):
+			"With base Grit equal to Skill, Overwhelm should still need target Momentum + Skill + Grit - attacker Skill."):
 		return false
-	battle.enemies[0]["grit"] = 2
+	battle.enemies[0]["round_grit_bonus"] = 2
 	if not _expect(battle.overwhelm_threshold(battle.allies[0], battle.enemies[0]) == 15,
-			"Grit should raise the Overwhelm threshold by the Grit value."):
+			"A round Grit bonus should raise the Overwhelm threshold by that bonus."):
 		return false
 	if not _expect(not battle._is_overwhelming(battle.allies[0], battle.enemies[0], 14),
 			"An attack that would Overwhelm without Grit should fail while Grit is up."):
@@ -711,7 +711,7 @@ func _run_defense_rework_checks(battle) -> bool:
 	if not _expect(int(grit_ready_preview["overwhelming_hits"]) == 1 and int(grit_ready_preview["damage_total"]) == 18,
 			"Attack previews should Overwhelm once Momentum meets the Grit-raised threshold."):
 		return false
-	battle.enemies[0]["grit"] = 0
+	battle.enemies[0]["round_grit_bonus"] = 0
 
 	battle.allies[0]["momentum"] = 10
 	battle.enemies[0]["momentum"] = 10
@@ -751,7 +751,7 @@ func _run_defense_rework_checks(battle) -> bool:
 	battle.enemies[0]["health"] = 100
 	battle.enemies[0]["wards"] = 0
 	battle.enemies[0]["shield"] = 12
-	battle.enemies[0]["grit"] = 0
+	battle.enemies[0]["round_grit_bonus"] = 0
 	battle.log_lines.clear()
 	battle._execute_ability(battle.allies[0], battle.enemies[0], basic)
 	if not _expect(int(battle.enemies[0]["health"]) == 100 and int(battle.enemies[0]["shield"]) == 4,
@@ -797,10 +797,10 @@ func _run_defense_rework_checks(battle) -> bool:
 	battle.allies[2]["health"] = 100
 	battle.allies[2]["shield"] = 0
 	battle.allies[2]["wards"] = 0
-	battle.allies[2]["grit"] = 0
+	battle.allies[2]["round_grit_bonus"] = 0
 	battle.allies[1]["shield"] = 0
 	battle.allies[1]["wards"] = 0
-	battle.allies[1]["grit"] = 0
+	battle.allies[1]["round_grit_bonus"] = 0
 	battle._execute_ability(battle.allies[1], battle.allies[2], cover)
 	if not _expect(str(battle.allies[2].get("covered_by_side", "")) == "player"
 			and int(battle.allies[2].get("covered_by_slot", -1)) == 1,
@@ -964,6 +964,90 @@ func _run_defense_rework_checks(battle) -> bool:
 			and str(cover_expires_preview.get("target_name", "")) == "Goblin",
 			"A delayed-spell preview should not assume Cover survives if the coverer acts before resolve."):
 		return false
+
+	var hero_sheet: CharacterSheet = load("res://data/characters/hero.tres")
+	if not _expect(int(hero_sheet.grit) == int(hero_sheet.skill)
+			and int(hero_sheet.create_runtime_combatant()["grit"]) == int(hero_sheet.skill),
+			"Character sheets should start with base Grit equal to Skill."):
+		return false
+	var clamped := CharacterSheet.new()
+	clamped.grit = -4
+	if not _expect(int(clamped.create_runtime_combatant()["grit"]) == 0,
+			"Base Grit should clamp to at least 0."):
+		return false
+
+	battle.allies = [_slot_combatant("Hero", 10, "player", 0)]
+	battle.enemies = [_slot_combatant("Goblin", 10, "enemy", 0)]
+	battle.allies[0]["skill"] = 3
+	battle.enemies[0]["skill"] = 3
+	battle.allies[0]["grit"] = 3
+	battle.enemies[0]["grit"] = 3
+	battle.allies[0]["round_grit_bonus"] = 0
+	battle.enemies[0]["round_grit_bonus"] = 0
+	if not _expect(battle.overwhelm_threshold(battle.allies[0], battle.enemies[0]) == 13
+			and not battle._is_overwhelming(battle.allies[0], battle.enemies[0], 10),
+			"Equal-stat fighters should keep the old Skill x 2 Overwhelm result when base Grit equals Skill."):
+		return false
+
+	var grit: AbilityDefinition = load("res://data/abilities/grit.tres")
+	battle.allies[0]["momentum"] = 10
+	battle.allies[0]["round_grit_bonus"] = 0
+	battle._execute_ability(battle.allies[0], battle.allies[0], grit)
+	if not _expect(int(battle.allies[0]["round_grit_bonus"]) == 2 and int(battle.allies[0]["grit"]) == 3,
+			"A Grit ability should add a round bonus without changing base Grit."):
+		return false
+	battle.allies[0]["momentum"] = 10
+	battle.active_side = "player"
+	battle.active_slot = 0
+	battle.player_turn = true
+	battle.selected_ally_slot = 0
+	var repeat_preview: Dictionary = battle.preview_player_ability(grit)
+	if not _expect(str(repeat_preview.get("effect_text", "")).contains("Grit +2 (no change)"),
+			"A Grit preview should say no change when the round bonus would not rise."):
+		return false
+	battle._execute_ability(battle.allies[0], battle.allies[0], grit)
+	if not _expect(int(battle.allies[0]["round_grit_bonus"]) == 2,
+			"Using the same Grit ability twice should not stack the round bonus."):
+		return false
+	battle.allies[0]["round_grit_bonus"] = 3
+	battle._execute_ability(battle.allies[0], battle.allies[0], grit)
+	if not _expect(int(battle.allies[0]["round_grit_bonus"]) == 3,
+			"A smaller Grit ability should not lower a higher round bonus."):
+		return false
+	if not _expect(battle.effective_grit(battle.allies[0]) == 6,
+			"Effective Grit should be base Grit plus the round bonus."):
+		return false
+
+	battle.allies[0]["momentum"] = 0
+	battle.allies[0]["motive"] = 10
+	battle.enemies[0]["momentum"] = 6
+	battle.enemies[0]["motive"] = 10
+	battle._finish_action()
+	if not _expect(int(battle.allies[0]["round_grit_bonus"]) == 0 and int(battle.allies[0]["grit"]) == 3,
+			"New Round should clear the round Grit bonus and leave base Grit unchanged."):
+		return false
+
+	battle.enemies[0]["abilities"] = [load("res://data/abilities/basic_attack.tres"), grit]
+	battle.enemies[0]["health"] = 40
+	battle.enemies[0]["momentum"] = 10
+	battle.enemies[0]["round_grit_bonus"] = 2
+	var grit_options: Array = battle.enemy_ability_options(battle.enemies[0])
+	var saw_grit := false
+	for option in grit_options:
+		if option == grit:
+			saw_grit = true
+	if not _expect(not saw_grit,
+			"Enemy AI should skip a Grit ability that would not raise the round bonus."):
+		return false
+	battle.enemies[0]["round_grit_bonus"] = 0
+	var open_grit_options: Array = battle.enemy_ability_options(battle.enemies[0])
+	saw_grit = false
+	for option in open_grit_options:
+		if option == grit:
+			saw_grit = true
+	if not _expect(saw_grit,
+			"Enemy AI should still consider Grit when it would raise the round bonus."):
+		return false
 	return true
 
 
@@ -1089,7 +1173,8 @@ func _combatant(character_name: String, current_momentum: int) -> Dictionary:
 		"skill": 3,
 		"shield": 0,
 		"wards": 0,
-		"grit": 0,
+		"grit": 3,
+		"round_grit_bonus": 0,
 		"abilities": [],
 		"pending_spells": [],
 	}
