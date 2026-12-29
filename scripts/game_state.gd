@@ -3,8 +3,11 @@ extends Node
 const BATTLE_SCENE := "res://scenes/battle.tscn"
 const WORLD_SCENE := "res://scenes/world.tscn"
 const COMBAT_TEST_SCENE := "res://scenes/debug/combat_test_room.tscn"
+const MAX_PARTY_SIZE := 4
+const DEFAULT_PARTY_PATH := "res://data/characters/hero.tres"
 
 var current_enemy_name := "Goblin"
+var current_enemy_names: Array[String] = ["Goblin"]
 var active_encounter_id := ""
 var return_position := Vector2.ZERO
 var has_return_position := false
@@ -14,22 +17,37 @@ var has_battle_result := false
 var combat_test_mode := false
 var combat_test_player_setup: Dictionary = {}
 var combat_test_enemy_setup: Dictionary = {}
+var combat_test_player_setups: Array[Dictionary] = []
+var combat_test_enemy_setups: Array[Dictionary] = []
+var party_sheet_paths: Array[String] = [DEFAULT_PARTY_PATH]
 
 
 func begin_battle(enemy_name: String, encounter_id: String, player_position: Vector2) -> void:
+	begin_party_battle([enemy_name], encounter_id, player_position)
+
+
+func begin_party_battle(enemy_names: Array, encounter_id: String, player_position: Vector2) -> void:
 	combat_test_mode = false
-	current_enemy_name = enemy_name
+	current_enemy_names = _normalize_enemy_names(enemy_names)
+	current_enemy_name = current_enemy_names[0]
 	active_encounter_id = encounter_id
 	return_position = player_position
 	has_return_position = true
 	get_tree().change_scene_to_file(BATTLE_SCENE)
 
 
-func begin_combat_test(player_setup: Dictionary, enemy_setup: Dictionary) -> void:
+func begin_combat_test(player_setup: Variant, enemy_setup: Variant) -> void:
 	combat_test_mode = true
-	combat_test_player_setup = _normalize_setup(player_setup)
-	combat_test_enemy_setup = _normalize_setup(enemy_setup)
-	current_enemy_name = str(enemy_setup.get("name", "Enemy"))
+	combat_test_player_setups = _normalize_setup_list(player_setup)
+	combat_test_enemy_setups = _normalize_setup_list(enemy_setup)
+	combat_test_player_setup = combat_test_player_setups[0] if not combat_test_player_setups.is_empty() else {}
+	combat_test_enemy_setup = combat_test_enemy_setups[0] if not combat_test_enemy_setups.is_empty() else {}
+	current_enemy_name = str(combat_test_enemy_setup.get("name", "Enemy"))
+	current_enemy_names = []
+	for setup in combat_test_enemy_setups:
+		current_enemy_names.append(str(setup.get("name", "Enemy")))
+	if current_enemy_names.is_empty():
+		current_enemy_names = ["Enemy"]
 	active_encounter_id = ""
 	get_tree().change_scene_to_file(BATTLE_SCENE)
 
@@ -59,8 +77,8 @@ func finish_battle(won: bool) -> void:
 
 func has_combat_test_setup() -> bool:
 	return combat_test_mode \
-		and not combat_test_player_setup.is_empty() \
-		and not combat_test_enemy_setup.is_empty()
+		and not combat_test_player_setups.is_empty() \
+		and not combat_test_enemy_setups.is_empty()
 
 
 func apply_combatant_setup(combatant: Dictionary, setup: Dictionary) -> Dictionary:
@@ -94,8 +112,112 @@ func clamp_motive(value: int) -> int:
 	return maxi(1, value)
 
 
+func get_party_size() -> int:
+	return party_sheet_paths.size()
+
+
+func get_party_sheet_paths() -> Array[String]:
+	return party_sheet_paths.duplicate()
+
+
+func get_party_member_path(index: int) -> String:
+	if index < 0 or index >= party_sheet_paths.size():
+		return ""
+	return party_sheet_paths[index]
+
+
+func set_party(paths: Array) -> void:
+	var cleaned: Array[String] = []
+	for path in paths:
+		var sheet_path := str(path).strip_edges()
+		if sheet_path.is_empty():
+			continue
+		cleaned.append(sheet_path)
+		if cleaned.size() >= MAX_PARTY_SIZE:
+			break
+	if cleaned.is_empty():
+		cleaned = [DEFAULT_PARTY_PATH]
+	party_sheet_paths = cleaned
+
+
+func add_party_member(path: String) -> bool:
+	var sheet_path := str(path).strip_edges()
+	if sheet_path.is_empty() or party_sheet_paths.size() >= MAX_PARTY_SIZE:
+		return false
+	party_sheet_paths.append(sheet_path)
+	return true
+
+
+func remove_party_member(index: int) -> bool:
+	if party_sheet_paths.size() <= 1:
+		return false
+	if index < 0 or index >= party_sheet_paths.size():
+		return false
+	party_sheet_paths.remove_at(index)
+	return true
+
+
+func swap_party_members(first_index: int, second_index: int) -> bool:
+	if first_index < 0 or second_index < 0:
+		return false
+	if first_index >= party_sheet_paths.size() or second_index >= party_sheet_paths.size():
+		return false
+	if first_index == second_index:
+		return true
+	var held := party_sheet_paths[first_index]
+	party_sheet_paths[first_index] = party_sheet_paths[second_index]
+	party_sheet_paths[second_index] = held
+	return true
+
+
+func reset_party_to_hero() -> void:
+	party_sheet_paths = [DEFAULT_PARTY_PATH]
+
+
+func get_party_runtime_combatants() -> Array[Dictionary]:
+	var combatants: Array[Dictionary] = []
+	for path in party_sheet_paths:
+		var sheet: CharacterSheet = load(path) as CharacterSheet
+		if sheet == null:
+			sheet = load(DEFAULT_PARTY_PATH) as CharacterSheet
+		combatants.append(sheet.create_runtime_combatant())
+	if combatants.is_empty():
+		var fallback: CharacterSheet = load(DEFAULT_PARTY_PATH)
+		combatants.append(fallback.create_runtime_combatant())
+	return combatants
+
+
 func _normalize_setup(setup: Dictionary) -> Dictionary:
 	var normalized := setup.duplicate(true)
 	if normalized.has("motive"):
 		normalized["motive"] = clamp_motive(int(normalized["motive"]))
 	return normalized
+
+
+func _normalize_setup_list(setup: Variant) -> Array[Dictionary]:
+	var setups: Array[Dictionary] = []
+	if setup is Array:
+		for entry in setup:
+			if entry is Dictionary and not entry.is_empty():
+				setups.append(_normalize_setup(entry))
+			if setups.size() >= MAX_PARTY_SIZE:
+				break
+	elif setup is Dictionary and not setup.is_empty():
+		setups.append(_normalize_setup(setup))
+	if setups.is_empty():
+		setups.append({})
+	return setups
+
+
+func _normalize_enemy_names(enemy_names: Array) -> Array[String]:
+	var names: Array[String] = []
+	for enemy_name in enemy_names:
+		var cleaned := str(enemy_name).strip_edges()
+		if cleaned.is_empty():
+			continue
+		names.append(cleaned)
+		if names.size() >= MAX_PARTY_SIZE:
+			break
+	if names.is_empty():
+		names.append("Goblin")
+	return names

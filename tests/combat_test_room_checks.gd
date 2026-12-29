@@ -221,6 +221,25 @@ func _run_checks() -> void:
 			"After a cast refresh, Firebolt should still preview the pending spell resolve when the player keeps the turn."):
 		return
 
+	battle.player["momentum"] = 20
+	battle.player["skill"] = 3
+	battle.enemy["momentum"] = 10
+	battle.enemy["skill"] = 3
+	battle.enemy["health"] = 10
+	battle.enemy["wards"] = 0
+	battle.enemy["shield"] = 0
+	battle.enemy["grit"] = 0
+	var lethal_cast_preview: Dictionary = battle.preview_player_ability(firebolt)
+	if not _expect(int(lethal_cast_preview["damage_total"]) == 20,
+			"A lethal Firebolt preview should still report resolve damage."):
+		return
+	if not _expect(str(lethal_cast_preview["next_action"]) == "Spell resolves",
+			"A delayed spell preview should not report Victory before the spell actually resolves."):
+		return
+	if not _expect(int(battle.enemy["health"]) == 10,
+			"Previewing a delayed spell should leave the live target's Health unchanged."):
+		return
+
 	var game_state_setup := {
 		"preset": "hero",
 		"sheet_path": "res://data/characters/hero.tres",
@@ -341,6 +360,157 @@ func _run_checks() -> void:
 	var shielded_numbers := _damage_numbers(battle)
 	if not _expect(shielded_numbers.size() == 1 and str(shielded_numbers[0].text) == "0",
 			"A fully shielded hit should spawn a clean 0 popup."):
+		return
+
+	game_state.return_to_combat_test()
+	await process_frame
+	await process_frame
+	var party_room := current_scene
+	if not _expect(party_room != null and party_room.has_method("apply_match_preset"),
+			"The Quick Test room should support 4v4 match presets."):
+		return
+	party_room.apply_match_preset("4v4")
+	await process_frame
+	if not _expect(party_room.player_slots.size() == 4 and party_room.enemy_slots.size() == 4,
+			"The 4v4 preset should enable four player slots and four enemy slots."):
+		return
+	party_room.player_slots[0]["momentum"].value = 22
+	party_room.player_slots[1]["health"].value = 120
+	party_room.player_slots[3]["motive"].value = 6
+	party_room.enemy_slots[3]["momentum"].value = 19
+	party_room.enemy_slots[1]["wards"].value = 1
+	var party_player_setups: Array = party_room.collect_player_setups()
+	var party_enemy_setups: Array = party_room.collect_enemy_setups()
+	if not _expect(party_player_setups.size() == 4 and str(party_player_setups[1]["preset"]) == "vanguard",
+			"The 4v4 room should collect every player slot."):
+		return
+	if not _expect(int(party_player_setups[0]["momentum"]) == 22
+			and int(party_enemy_setups[3]["momentum"]) == 19,
+			"The 4v4 room should collect per-slot Momentum overrides."):
+		return
+	party_room.start_fight()
+	await process_frame
+	await process_frame
+	battle = current_scene
+	if not _expect(battle.allies.size() == 4 and battle.enemies.size() == 4,
+			"Start Fight should launch a 4v4 battle from the Quick Test room."):
+		return
+	if not _expect(int(battle.allies[0]["momentum"]) == 22 and int(battle.allies[1]["health"]) == 120
+			and battle.allies[3]["name"] == "Scout",
+			"A 4v4 test fight should use the custom party starting values."):
+		return
+	if not _expect(int(battle.enemies[3]["momentum"]) == 19 and int(battle.enemies[1]["wards"]) == 1,
+			"A 4v4 test fight should use the custom enemy starting values."):
+		return
+
+	battle.selected_enemy_slot = 1
+	battle.active_side = "player"
+	battle.active_slot = 0
+	battle.player_turn = true
+	heavy = load("res://data/abilities/heavy_attack.tres")
+	battle.allies[0]["momentum"] = 20
+	battle.allies[0]["skill"] = 3
+	battle.enemies[1]["momentum"] = 10
+	battle.enemies[1]["skill"] = 3
+	battle.enemies[1]["health"] = 100
+	battle.enemies[1]["wards"] = 0
+	battle.enemies[1]["shield"] = 0
+	battle.enemies[1]["grit"] = 0
+	var slot_preview: Dictionary = battle.preview_player_ability(heavy)
+	if not _expect(str(slot_preview.get("target_name", "")) == "Wolf",
+			"Ability previews should use the currently selected enemy slot."):
+		return
+	if not _expect(int(slot_preview["overwhelming_hits"]) == 1,
+			"Per-slot Overwhelm previews should still apply the Heavy Attack bonus."):
+		return
+
+	battle.allies[0]["momentum"] = 20
+	battle.allies[0]["skill"] = 3
+	battle.allies[1]["momentum"] = 8
+	battle.allies[2]["momentum"] = 8
+	battle.allies[3]["momentum"] = 8
+	battle.enemies[0]["momentum"] = 10
+	battle.enemies[1]["momentum"] = 18
+	battle.enemies[1]["skill"] = 2
+	battle.enemies[1]["health"] = 10
+	battle.enemies[1]["wards"] = 0
+	battle.enemies[1]["shield"] = 0
+	battle.enemies[1]["grit"] = 0
+	battle.enemies[2]["momentum"] = 8
+	battle.enemies[3]["momentum"] = 9
+	var delayed_slot_preview: Dictionary = battle.preview_player_ability(firebolt)
+	if not _expect(str(delayed_slot_preview["next_action"]) == "Wolf acts",
+			"A delayed spell preview should keep a living target in turn order until the spell resolves."):
+		return
+
+	battle.hit_feedback_events.clear()
+	_clear_damage_numbers(battle)
+	basic = load("res://data/abilities/basic_attack.tres")
+	battle.allies[0]["momentum"] = 10
+	battle.enemies[1]["momentum"] = 10
+	battle.enemies[1]["health"] = 100
+	battle._execute_ability(battle.allies[0], battle.enemies[1], basic)
+	await process_frame
+	if not _expect(battle.hit_feedback_events.size() == 1
+			and int(battle.hit_feedback_events[0]["target_slot"]) == 1
+			and str(battle.hit_feedback_events[0]["target_side"]) == "enemy",
+			"Hit feedback should anchor to the specific struck enemy slot."):
+		return
+	var slot_numbers := _damage_numbers(battle)
+	if not _expect(slot_numbers.size() == 1 and int(slot_numbers[0].get_meta("target_slot")) == 1,
+			"Floating damage numbers should spawn on the struck 4v4 combatant."):
+		return
+
+	battle.enemies[1]["health"] = 0
+	battle.selected_enemy_slot = 1
+	battle._ensure_valid_targets()
+	if not _expect(battle.selected_enemy_slot != 1 and int(battle.enemies[battle.selected_enemy_slot]["health"]) > 0,
+			"KO retargeting should move off a defeated enemy slot."):
+		return
+
+	battle.enemies[2]["momentum"] = 0
+	battle.enemies[2]["health"] = 100
+	battle.enemies[2]["motive"] = 8
+	battle.allies[0]["momentum"] = 5
+	battle.allies[0]["motive"] = 10
+	battle.allies[1]["momentum"] = 5
+	battle.allies[2]["momentum"] = 5
+	battle.allies[3]["momentum"] = 5
+	battle.enemies[0]["momentum"] = 5
+	battle.enemies[1]["health"] = 0
+	battle.enemies[3]["momentum"] = 5
+	var multi_refresh: bool = battle._refresh_round_for_sides(battle.allies, battle.enemies)
+	if not _expect(multi_refresh and int(battle.enemies[2]["momentum"]) == 8,
+			"A single living fighter at 0 Momentum should refresh the whole 4v4 field."):
+		return
+	if not _expect(int(battle.allies[0]["momentum"]) == 15,
+			"Living allies should all gain Motive when any living fighter is depleted."):
+		return
+
+	game_state.rematch_combat_test()
+	await process_frame
+	await process_frame
+	battle = current_scene
+	if not _expect(battle.allies.size() == 4 and int(battle.allies[0]["momentum"]) == 22
+			and int(battle.enemies[3]["momentum"]) == 19,
+			"4v4 Rematch should restore the same custom starting values."):
+		return
+
+	game_state.return_to_combat_test()
+	await process_frame
+	await process_frame
+	party_room = current_scene
+	if not _expect(party_room.player_slots.size() == 4 and party_room.enemy_slots.size() == 4,
+			"Edit Values should restore all 4v4 Quick Test slots."):
+		return
+	var restored_players: Array = party_room.collect_player_setups()
+	var restored_enemies: Array = party_room.collect_enemy_setups()
+	if not _expect(int(restored_players[0]["momentum"]) == 22 and int(restored_players[1]["health"]) == 120
+			and int(restored_enemies[3]["momentum"]) == 19 and int(restored_enemies[1]["wards"]) == 1,
+			"Edit Values should restore the previous 4v4 starting values."):
+		return
+	if not _expect(int(party_room.player_slots[3]["motive"].min_value) == 1,
+			"Every 4v4 Motive input should stay at least 1."):
 		return
 
 	for child in root.get_children():

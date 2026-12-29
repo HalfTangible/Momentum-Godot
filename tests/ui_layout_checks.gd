@@ -48,8 +48,64 @@ func _run_checks() -> void:
 
 	battle.queue_free()
 	await process_frame
+
+	var game_state := root.get_node("GameState")
+	game_state.begin_combat_test(_party_setups(), _enemy_setups())
+	await process_frame
+	await process_frame
+	var party_battle := current_scene
+	if not _expect(party_battle != null and party_battle.allies.size() == 4 and party_battle.enemies.size() == 4,
+			"A 4v4 Quick Test should load four allies and four enemies."):
+		return
+	var party_allies: HBoxContainer = party_battle.get_node("BattleMargin/BattleLayout/AllySlots")
+	var party_enemies: HBoxContainer = party_battle.get_node("BattleMargin/BattleLayout/EnemySlots")
+	if not _expect(party_allies.get_child_count() == 4 and party_enemies.get_child_count() == 4,
+			"The 4v4 placeholder layout should show four cards per side."):
+		return
+	for card in party_allies.get_children() + party_enemies.get_children():
+		if not _expect(viewport_rect.encloses(card.get_global_rect()),
+				str(card.name) + " should stay within the 4v4 viewport."):
+			return
+	var party_menu: PanelContainer = party_battle.get_node("BattleMargin/BattleLayout/AbilityMenu")
+	if not _expect(viewport_rect.encloses(party_menu.get_global_rect()),
+			"The 4v4 ability menu should stay inside the viewport."):
+		return
+
 	print("UI layout checks passed.")
 	quit()
+
+
+func _party_setups() -> Array[Dictionary]:
+	return [
+		_setup("hero", "res://data/characters/hero.tres", "Hero", 22),
+		_setup("vanguard", "res://data/characters/vanguard.tres", "Vanguard", 8),
+		_setup("mage", "res://data/characters/mage.tres", "Mage", 12),
+		_setup("scout", "res://data/characters/scout.tres", "Scout", 18),
+	]
+
+
+func _enemy_setups() -> Array[Dictionary]:
+	return [
+		_setup("goblin", "res://data/characters/goblin.tres", "Goblin", 10),
+		_setup("wolf", "res://data/characters/wolf.tres", "Wolf", 12),
+		_setup("slime", "res://data/characters/slime.tres", "Slime", 8),
+		_setup("assassin", "res://data/characters/assassin.tres", "Assassin", 16),
+	]
+
+
+func _setup(preset: String, path: String, fighter_name: String, momentum: int) -> Dictionary:
+	return {
+		"preset": preset,
+		"sheet_path": path,
+		"name": fighter_name,
+		"max_health": 100,
+		"health": 100,
+		"momentum": momentum,
+		"skill": 3,
+		"motive": 10,
+		"shield": 0,
+		"wards": 0,
+	}
 
 
 func _expect(condition: bool, message: String) -> bool:
