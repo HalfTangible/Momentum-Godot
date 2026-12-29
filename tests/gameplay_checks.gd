@@ -910,6 +910,60 @@ func _run_defense_rework_checks(battle) -> bool:
 			"Enemy AI should aim that Ward at the threatened ally."):
 		return false
 	battle.allies[2]["pending_spells"] = []
+
+	battle.enemies[1]["abilities"] = [load("res://data/abilities/basic_attack.tres"), ward]
+	battle.enemies[1]["wards"] = 0
+	battle.enemies[1]["momentum"] = 12
+	battle.enemies[1]["health"] = 80
+	battle.enemies[0]["wards"] = 0
+	battle.enemies[0]["health"] = 100
+	battle.allies[2]["health"] = 0
+	battle.allies[2]["pending_spells"] = [{
+		"ability": firebolt,
+		"target_is_enemy": true,
+		"target_slot": 0,
+		"momentum_at_cast": 12,
+	}]
+	if not _expect(battle._choose_enemy_ability(battle.enemies[1]) != ward,
+			"Enemy AI should ignore a pending spell from a knocked-out caster."):
+		return false
+	battle.allies[2]["health"] = 75
+	battle.enemies[0]["health"] = 100
+	battle.allies[2]["pending_spells"] = []
+
+	battle.allies = [
+		_slot_combatant("Mage", 22, "player", 0),
+		_slot_combatant("Hero", 8, "player", 1),
+	]
+	battle.enemies = [
+		_slot_combatant("Goblin", 10, "enemy", 0),
+		_slot_combatant("Bruiser", 18, "enemy", 1),
+	]
+	battle.allies[0]["skill"] = 3
+	battle.enemies[0]["skill"] = 3
+	battle.enemies[1]["skill"] = 3
+	battle.enemies[0]["health"] = 100
+	battle.enemies[1]["health"] = 140
+	battle.enemies[0]["covered_by_side"] = "enemy"
+	battle.enemies[0]["covered_by_slot"] = 1
+	battle.active_side = "player"
+	battle.active_slot = 0
+	battle.player_turn = true
+	battle.selected_enemy_slot = 0
+	var cover_holds_preview: Dictionary = battle.preview_player_ability(firebolt)
+	if not _expect(str(cover_holds_preview.get("redirected_to", "")) == "Bruiser",
+			"A delayed-spell preview should redirect Cover when the caster resolves before the coverer acts."):
+		return false
+
+	battle.allies[0]["momentum"] = 12
+	battle.enemies[1]["momentum"] = 18
+	battle.enemies[0]["covered_by_side"] = "enemy"
+	battle.enemies[0]["covered_by_slot"] = 1
+	var cover_expires_preview: Dictionary = battle.preview_player_ability(firebolt)
+	if not _expect(str(cover_expires_preview.get("redirected_to", "")).is_empty()
+			and str(cover_expires_preview.get("target_name", "")) == "Goblin",
+			"A delayed-spell preview should not assume Cover survives if the coverer acts before resolve."):
+		return false
 	return true
 
 

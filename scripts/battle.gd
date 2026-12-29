@@ -1649,7 +1649,9 @@ func preview_player_ability(ability: AbilityDefinition) -> Dictionary:
 	var preview_target := _preview_target_for(ability, sim_actor, sim_allies, sim_enemies)
 	_normalize_combatant_ward(preview_target)
 	var intended_target := preview_target
-	if ability.damage > 0:
+	# Immediate attacks redirect Cover now. Delayed spells keep the original
+	# target until resolve, because Cover can expire on the coverer's next turn.
+	if ability.damage > 0 and ability.delivery != AbilityDefinition.Delivery.DELAYED:
 		preview_target = _redirect_cover_in_sides(preview_target, sim_allies, sim_enemies)
 	var preview := {
 		"ability_name": ability.ability_name,
@@ -1696,13 +1698,22 @@ func preview_player_ability(ability: AbilityDefinition) -> Dictionary:
 		sim_actor["pending_spells"].append({
 			"ability": ability,
 			"target_is_enemy": ability.category == AbilityDefinition.Category.OFFENSIVE,
-			"target_slot": int(preview_target.get("slot", 0)),
+			"target_slot": int(intended_target.get("slot", 0)),
 			"momentum_at_cast": preview["cast_momentum"],
 		})
 		round_reset = _refresh_round_for_sides(sim_allies, sim_enemies)
 		# Resolve damage is preview-only. The live board stays at post-cast state
 		# because the spell does not hit until the caster's next turn.
-		var resolve_target := _clone_combatant(preview_target)
+		var resolve_live_target := intended_target
+		if ability.damage > 0:
+			var covered_resolve := _redirect_cover_in_sides(intended_target, sim_allies, sim_enemies)
+			if not _is_same_fighter(intended_target, covered_resolve) \
+					and _cover_still_active_at_spell_resolve(sim_actor, covered_resolve):
+				resolve_live_target = covered_resolve
+				preview["redirected_to"] = str(covered_resolve.get("name", ""))
+				preview["target_name"] = str(covered_resolve.get("name", ""))
+				preview_target = covered_resolve
+		var resolve_target := _clone_combatant(resolve_live_target)
 		var momentum_after_cast := int(sim_actor["momentum"])
 		_accumulate_hit_preview(preview, sim_actor, resolve_target, ability, int(preview["cast_momentum"]))
 		# Cast previews keep post-cast Momentum. Ward drain happens when the spell resolves.
@@ -2067,6 +2078,14 @@ func _redirect_cover(target: Dictionary) -> Dictionary:
 	return _redirect_cover_in_sides(target, allies, enemies)
 
 
+func _cover_still_active_at_spell_resolve(caster: Dictionary, coverer: Dictionary) -> bool:
+	if not _is_living(caster) or not _is_living(coverer):
+		return false
+	# Cover ends at the start of the coverer's next turn. If that turn comes
+	# before the caster resolves, the spell hits the original target.
+	return not _is_better_actor(coverer, caster)
+
+
 func _redirect_cover_in_sides(target: Dictionary, sim_allies: Array, sim_enemies: Array) -> Dictionary:
 	if target.is_empty() or not _is_covered(target):
 		return target
@@ -2151,6 +2170,8 @@ func _threatened_allies(actor: Dictionary) -> Array:
 	var threatened: Array = []
 	var seen: Dictionary = {}
 	for caster in allies + enemies:
+		if not _is_living(caster):
+			continue
 		if str(caster.get("side", "")) == str(actor.get("side", "")):
 			continue
 		for pending in caster.get("pending_spells", []):
