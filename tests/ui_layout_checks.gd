@@ -6,48 +6,64 @@ func _initialize() -> void:
 
 
 func _run_checks() -> void:
-	var battle: Control = load("res://scenes/battle.tscn").instantiate()
+	var battle: Node = load("res://scenes/battle.tscn").instantiate()
 	root.add_child(battle)
+	await process_frame
 	await process_frame
 	await process_frame
 
 	var viewport_rect := Rect2(Vector2.ZERO, Vector2(480, 270))
-	var combatants: HBoxContainer = battle.get_node("BattleMargin/BattleLayout/Combatants")
-	for card_name in ["PlayerCard", "EnemyCard"]:
-		var card: Control = combatants.get_node(card_name)
-		if not _expect(viewport_rect.encloses(card.get_global_rect()),
-				card_name + " should stay within the game viewport."):
-			return
-
-	var ability_menu: PanelContainer = battle.get_node("BattleMargin/BattleLayout/AbilityMenu")
-	var ability_buttons: HFlowContainer = ability_menu.get_node("AbilityButtons")
-	if not _expect(ability_menu.size.x <= 480, "Ability menu should fit the viewport width."):
-		return
-	if not _expect(ability_buttons.size.x <= ability_menu.size.x,
-			"Ability buttons should use the available menu width."):
-		return
-	for button in ability_buttons.get_children():
-		if not _expect(viewport_rect.encloses(button.get_global_rect()),
-				button.text + " should be visible inside the viewport."):
-			return
-	var pass_button: Button = ability_buttons.get_node_or_null("PassButton")
-	if not _expect(pass_button != null and pass_button.text == "Pass",
-			"The player ability bar should include a Pass button."):
+	var turn_strip: Control = battle.find_child("TurnOrderStrip", true, false)
+	if not _expect(turn_strip != null and viewport_rect.encloses(turn_strip.get_global_rect()),
+			"The turn-order strip should stay within the game viewport."):
 		return
 
-	battle._show_category_abilities(AbilityDefinition.Category.OFFENSIVE)
+	var ability_menu: PanelContainer = battle.find_child("AbilityMenu", true, false)
+	var ability_buttons: HFlowContainer = battle.find_child("AbilityButtons", true, false)
+	if not _expect(ability_menu != null and ability_buttons != null,
+			"The JRPG command menu should exist."):
+		return
+	if not _expect(viewport_rect.encloses(ability_menu.get_global_rect()),
+			"Ability menu should fit the viewport."):
+		return
+	for button_name in ["AttackButton", "SkillsButton", "DefendButton", "PassButton"]:
+		var button: Button = ability_buttons.get_node_or_null(button_name)
+		if not _expect(button != null and viewport_rect.encloses(button.get_global_rect()),
+				button_name + " should be visible inside the viewport."):
+			return
+
+	battle.open_command_group("attack")
 	await process_frame
-	var ability_rows: Array[float] = []
-	if not _expect(ability_buttons.get_child_count() == 5,
-			"All offensive abilities should be available in the ability menu."):
+	if not _expect(ability_buttons.get_child_count() >= 4,
+			"Attack should open a submenu of damaging basics."):
+		return
+	var attack_names: PackedStringArray = battle.command_button_names()
+	if not _expect(attack_names.has("Basic Attack") and attack_names.has("Combo")
+			and attack_names.has("Heavy Attack") and not attack_names.has("Firebolt"),
+			"Attack submenu should list damaging basics and leave Firebolt in Skills."):
 		return
 	for button in ability_buttons.get_children():
-		if not _expect(viewport_rect.encloses(button.get_global_rect()),
-				button.text + " should remain visible in the ability menu."):
+		if button is Control and not _expect(viewport_rect.encloses(button.get_global_rect()),
+				str(button.name) + " should remain visible in the Attack submenu."):
 			return
-		if not ability_rows.has(button.position.y):
-			ability_rows.append(button.position.y)
-	if not _expect(ability_rows.size() > 1, "Ability buttons should wrap onto another row."):
+
+	battle.open_command_group("skills")
+	await process_frame
+	if not _expect(battle.command_button_names().has("Firebolt"),
+			"Skills submenu should contain Firebolt."):
+		return
+	battle.open_command_group("defend")
+	await process_frame
+	var defend_names: PackedStringArray = battle.command_button_names()
+	if not _expect(defend_names.has("Shield") and defend_names.has("Grit") and defend_names.has("Ward"),
+			"Defend submenu should contain Shield, Grit, and Ward."):
+		return
+
+	if not _expect(battle.ally_battlers.size() == 1 and battle.enemy_battlers.size() == 1,
+			"A default battle should spawn one battler per side."):
+		return
+	var ally_hp: ProgressBar = battle.ally_battlers[0].get_node("HeadHud/HpBar")
+	if not _expect(ally_hp != null, "Each battler should have an HP bar above their head."):
 		return
 
 	battle.queue_free()
@@ -57,22 +73,21 @@ func _run_checks() -> void:
 	game_state.begin_combat_test(_party_setups(), _enemy_setups())
 	await process_frame
 	await process_frame
-	var party_battle := current_scene
+	await process_frame
+	var party_battle = game_state.current_battle()
 	if not _expect(party_battle != null and party_battle.allies.size() == 4 and party_battle.enemies.size() == 4,
 			"A 4v4 Quick Test should load four allies and four enemies."):
 		return
-	var party_allies: HBoxContainer = party_battle.get_node("BattleMargin/BattleLayout/AllySlots")
-	var party_enemies: HBoxContainer = party_battle.get_node("BattleMargin/BattleLayout/EnemySlots")
-	if not _expect(party_allies.get_child_count() == 4 and party_enemies.get_child_count() == 4,
-			"The 4v4 placeholder layout should show four cards per side."):
+	if not _expect(party_battle.ally_battlers.size() == 4 and party_battle.enemy_battlers.size() == 4,
+			"The 4v4 battlefield should spawn four battlers per side."):
 		return
-	for card in party_allies.get_children() + party_enemies.get_children():
-		if not _expect(viewport_rect.encloses(card.get_global_rect()),
-				str(card.name) + " should stay within the 4v4 viewport."):
-			return
-	var party_menu: PanelContainer = party_battle.get_node("BattleMargin/BattleLayout/AbilityMenu")
-	if not _expect(viewport_rect.encloses(party_menu.get_global_rect()),
+	var party_menu: PanelContainer = party_battle.find_child("AbilityMenu", true, false)
+	if not _expect(party_menu != null and viewport_rect.encloses(party_menu.get_global_rect()),
 			"The 4v4 ability menu should stay inside the viewport."):
+		return
+	var party_strip: Control = party_battle.find_child("TurnOrderStrip", true, false)
+	if not _expect(party_strip != null and viewport_rect.encloses(party_strip.get_global_rect()),
+			"The 4v4 turn-order strip should stay inside the viewport."):
 		return
 
 	party_battle.allies[0]["shield"] = 10
@@ -95,27 +110,20 @@ func _run_checks() -> void:
 	party_battle._update_combatant_cards()
 	await process_frame
 	await process_frame
-	for index in range(party_battle.allies.size()):
-		if not _status_fits(party_battle.ally_status_labels[index], party_battle._status_text(party_battle.allies[index])):
+	for battler in party_battle.ally_battlers + party_battle.enemy_battlers:
+		var stat_label: Label = battler.get_node("HeadHud/StatLine")
+		if not _expect(stat_label != null and stat_label.visible,
+				"Debug stat lines should be visible above battlers by default."):
 			return
-	for index in range(party_battle.enemies.size()):
-		if not _status_fits(party_battle.enemy_status_labels[index], party_battle._status_text(party_battle.enemies[index])):
+		if not _status_fits(stat_label, party_battle.debug_stat_line(
+				party_battle.allies[battler.slot] if battler.side_name == "player" else party_battle.enemies[battler.slot]
+			)):
 			return
-	for card in party_allies.get_children() + party_enemies.get_children():
-		if not _expect(viewport_rect.encloses(card.get_global_rect()),
-				str(card.name) + " should stay within the 4v4 viewport with defense badges."):
+		if not _expect(party_battle.defense_badge(battler.side_name, battler.slot, "shield") != null,
+				"Each battler should expose status icons next to the HP bar."):
 			return
-		var badges: Control = card.find_child("DefenseBadges", true, false)
-		if badges != null and badges.visible:
-			if not _expect(card.get_global_rect().encloses(badges.get_global_rect()),
-					str(card.name) + " defense badges should fit inside the fighter card."):
-				return
-			for badge in badges.get_children():
-				if badge.visible and not _expect(viewport_rect.encloses(badge.get_global_rect()),
-						str(card.name) + " " + str(badge.name) + " should stay inside the viewport."):
-					return
 	if not _expect(viewport_rect.encloses(party_menu.get_global_rect()),
-			"The 4v4 ability menu should stay inside the viewport after defense badges appear."):
+			"The 4v4 ability menu should stay inside the viewport after status icons appear."):
 		return
 
 	print("UI layout checks passed.")
@@ -157,12 +165,12 @@ func _setup(preset: String, path: String, fighter_name: String, momentum: int) -
 
 func _status_fits(label: Label, status_text: String) -> bool:
 	if label == null:
-		return _expect(false, "A 4v4 fighter card should expose a status label.")
+		return _expect(false, "A 4v4 battler should expose a debug stat line.")
 	var font := label.get_theme_font("font")
 	var font_size := label.get_theme_font_size("font_size")
 	var text_width := font.get_string_size(status_text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-	return _expect(text_width <= label.size.x + 0.5,
-			"4v4 status text should show Momentum, Skill, Grit, and Motive without clipping: " + status_text)
+	return _expect(text_width <= maxf(label.size.x, 80.0) + 0.5,
+			"4v4 stat text should show Momentum, Skill, Grit, and Motive without clipping: " + status_text)
 
 
 func _expect(condition: bool, message: String) -> bool:

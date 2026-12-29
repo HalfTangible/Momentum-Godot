@@ -11,12 +11,13 @@ with the engine executable. The project starts on the Winlu exterior overworld. 
 the editor from `scenes/maps/map_template.tscn`; see `docs/map-painting.md`.
 
 - Move with **WASD** or the **arrow keys**.
-- Walk into a marked forest encounter to start a battle.
-- Choose an ability category and then an ability, or press **Pass**. Click a
-  combatant card, or use **Tab / Q / E**, to pick a target. The highest current
-  Momentum among living fighters acts next. Passing sets Momentum to one below
-  the highest other living fighter, without raising it.
-- Use **Return to forest** after a battle.
+- Walk into a marked forest encounter to start a battle on the same map.
+- Choose **Attack**, **Skills**, **Defend**, or **Pass**. Click a battler, or
+  use **Tab / Q / E**, to pick a target. The highest current Momentum among
+  living fighters acts next. Passing sets Momentum to one below the highest
+  other living fighter, without raising it.
+- Press **L** to toggle the battle log, and **F3** to toggle debug stat lines.
+- Use **Continue** after a battle to resume exploring from the same spot.
 - Open `scenes/debug/combat_test_room.tscn` and run it with **F6** to start a
   Quick Test. Configure 1 to 4 slots per side, pick a sheet, override starting
   values, then press **Start Fight**.
@@ -54,18 +55,21 @@ the editor from `scenes/maps/map_template.tscn`; see `docs/map-painting.md`.
   turn, whichever comes first.
 - Delayed spells pay their cost when cast, then resolve at the caster's next
   turn using the Momentum value recorded at casting. Resolving a spell uses up
-  that turn. Cards mark the caster (`Casting Firebolt -> Mage`) and the target
+  that turn. Battlers mark the caster (`Casting Firebolt -> Mage`) and the target
   (`Targeted by Firebolt`) so a Ward can be raised before the spell lands.
+- Encounters pause overworld movement, center the camera on the encounter, and
+  place the party and enemies on nearby walkable tiles in a staggered formation.
+  Positions are visual only. Allies and enemies currently share the same
+  character sprite; enemies face the party and use a red ground marker.
 - A small menu-driven ability set based on the source test assets: Basic Attack,
   Combo, Firebolt, Heavy Attack, Shield, Grit, Ward, Cover, and Arcane Shield.
 - Reusable Godot `CharacterSheet` and `AbilityDefinition` resources in `data/`
   drive the Hero and the Goblin, Wolf, Slime, Assassin, and Bruiser profiles.
-- Combat cards show Momentum, Skill, Grit, Motive, and the Momentum needed to
-  Overwhelm. Grit reads `Gr 3`, or `Gr 3+2` while a round bonus is active. The
-  Grit badge appears only for that round bonus. Active Shield defenses appear
-  as colored badges with their current values.
-  A Ward badge shows just `Ward` while that fighter is warded. Badges hide when
-  the defense is off. Hover a badge for a short explanation of what it does.
+- Each battler has an HP bar, name, and status icons above their head. Debug
+  stat lines show Momentum, Skill, Grit, and Motive, with Grit reading `Gr3` or
+  `Gr3+2` while a round bonus is active. Those debug lines sit behind
+  `show_debug_stats` (default on). Shield, Grit, Ward, Cover, and casting
+  markers appear as compact icons. Hover an icon for a short explanation.
 - Hover an ability to preview expected damage, Overwhelm, remaining Momentum,
   and whether you act again, the enemy acts, or a new round begins. Attack
   previews use the same Shield, Ward, and Grit math as live hits, for example
@@ -74,7 +78,7 @@ the editor from `scenes/maps/map_template.tscn`; see `docs/map-painting.md`.
 - Hits flash the struck combatant and spawn floating damage numbers. Overwhelm
   hits use larger red numbers, a heavier flash, and a short jolt. Combo hits
   stagger so each number stays readable. Wards pop a **WARD** label.
-- `scenes/debug/combat_test_room.tscn` launches the real battle scene with
+- `scenes/debug/combat_test_room.tscn` launches the overworld battlefield with
   custom 1v1 to 4v4 starting values for tuning.
 
 The port preserves the prototype's game intent, not the Unity implementation's
@@ -115,8 +119,8 @@ scene with **F6**. Use **1v1 Classic**, **2v2 Frontline + Assassin**, or
 **4v4 Full Party**, or add/remove slots yourself. Choose a character sheet for
 each slot, including Hero, Vanguard, Mage, Scout, Assassin, and Bruiser.
 Override Health, Momentum, Skill, Grit, Motive, Shield, and the Ward toggle, then press
-**Start Fight**. The room launches `scenes/battle.tscn`, so the fight uses the
-live combat rules. After a test fight, **Rematch (Same Values)** repeats the
+**Start Fight**. The room launches the overworld battlefield, so the fight uses
+the live combat rules. After a test fight, **Rematch (Same Values)** repeats the
 same starting numbers and **Edit Values** returns to the setup screen.
 
 ## Validation

@@ -10,6 +10,7 @@ const WORLD_PIXEL_SIZE := Vector2(1920, 1152)
 
 var facing := "down"
 var animated_sprite: AnimatedSprite2D
+var movement_enabled := true
 
 
 func _ready() -> void:
@@ -44,7 +45,18 @@ func _ready() -> void:
 	camera.make_current()
 
 
+func set_movement_enabled(enabled: bool) -> void:
+	movement_enabled = enabled
+	if not enabled:
+		velocity = Vector2.ZERO
+
+
 func _physics_process(_delta: float) -> void:
+	if not movement_enabled:
+		velocity = Vector2.ZERO
+		if animated_sprite != null:
+			animated_sprite.play("idle_" + facing)
+		return
 	var direction := Vector2.ZERO
 	direction.x = float(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) \
 		- float(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT))

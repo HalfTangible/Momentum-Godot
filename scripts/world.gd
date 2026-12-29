@@ -30,6 +30,12 @@ var _dirt_cells: Dictionary = {}
 var _stone_cells: Dictionary = {}
 var _water_cells: Dictionary = {}
 
+const BATTLE_SCENE_PATH := "res://scenes/battle.tscn"
+const Battlefield := preload("res://scripts/battlefield.gd")
+
+var battle_active := false
+var active_battle: Node
+
 
 func _ready() -> void:
 	y_sort_enabled = true
@@ -40,6 +46,9 @@ func _ready() -> void:
 	_create_encounters()
 	_create_player()
 	_create_hud()
+	if GameState.combat_test_mode or GameState.pending_world_battle:
+		GameState.pending_world_battle = false
+		call_deferred("start_overworld_battle")
 
 
 func world_pixel_size() -> Vector2:
@@ -276,16 +285,54 @@ func _add_encounter(encounter_id: String, position: Vector2, tint: Color) -> voi
 	marker.add_theme_font_size_override("font_size", 22)
 	area.add_child(marker)
 
+	area.set_meta("encounter_id", encounter_id)
 	area.body_entered.connect(_on_encounter_body_entered.bind(encounter_id))
 	add_child(area)
 
 
 func _on_encounter_body_entered(body: Node2D, encounter_id: String) -> void:
-	if not body.is_in_group("player"):
+	if battle_active or not body.is_in_group("player"):
 		return
 
 	var enemy_options: Array[String] = ["Goblin", "Wolf", "Slime"]
 	GameState.begin_battle(enemy_options.pick_random(), encounter_id, body.global_position)
+
+
+func start_overworld_battle() -> void:
+	if battle_active:
+		return
+	battle_active = true
+	active_battle = load(BATTLE_SCENE_PATH).instantiate()
+	active_battle.name = "Battle"
+	add_child(active_battle)
+	GameState.active_battle = active_battle
+
+
+func end_overworld_battle(won: bool) -> void:
+	if active_battle != null and is_instance_valid(active_battle):
+		if active_battle.has_method("resume_overworld"):
+			active_battle.resume_overworld()
+		active_battle.queue_free()
+	active_battle = null
+	GameState.active_battle = null
+	battle_active = false
+	if won and not GameState.active_encounter_id.is_empty():
+		_remove_encounter(GameState.active_encounter_id)
+	GameState.complete_overworld_battle(won)
+
+
+func get_battle() -> Node:
+	return active_battle
+
+
+func is_cell_walkable(cell: Vector2i) -> bool:
+	return Battlefield.is_walkable(self, cell)
+
+
+func _remove_encounter(encounter_id: String) -> void:
+	for child in get_children():
+		if child is Area2D and str(child.get_meta("encounter_id", "")) == encounter_id:
+			child.queue_free()
 
 
 func _create_player() -> void:

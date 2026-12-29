@@ -20,6 +20,8 @@ var combat_test_enemy_setup: Dictionary = {}
 var combat_test_player_setups: Array[Dictionary] = []
 var combat_test_enemy_setups: Array[Dictionary] = []
 var party_sheet_paths: Array[String] = [DEFAULT_PARTY_PATH]
+var pending_world_battle := false
+var active_battle: Node = null
 
 
 func begin_battle(enemy_name: String, encounter_id: String, player_position: Vector2) -> void:
@@ -33,7 +35,7 @@ func begin_party_battle(enemy_names: Array, encounter_id: String, player_positio
 	active_encounter_id = encounter_id
 	return_position = player_position
 	has_return_position = true
-	get_tree().change_scene_to_file(BATTLE_SCENE)
+	_start_world_battle()
 
 
 func begin_combat_test(player_setup: Variant, enemy_setup: Variant) -> void:
@@ -49,13 +51,15 @@ func begin_combat_test(player_setup: Variant, enemy_setup: Variant) -> void:
 	if current_enemy_names.is_empty():
 		current_enemy_names = ["Enemy"]
 	active_encounter_id = ""
-	get_tree().change_scene_to_file(BATTLE_SCENE)
+	pending_world_battle = true
+	get_tree().change_scene_to_file(WORLD_SCENE)
 
 
 func rematch_combat_test() -> void:
 	if not combat_test_mode:
 		return
-	get_tree().change_scene_to_file(BATTLE_SCENE)
+	pending_world_battle = true
+	get_tree().change_scene_to_file(WORLD_SCENE)
 
 
 func return_to_combat_test() -> void:
@@ -67,11 +71,46 @@ func finish_battle(won: bool) -> void:
 	last_battle_won = won
 	has_battle_result = true
 	if combat_test_mode:
+		active_battle = null
 		return_to_combat_test()
 		return
+	var scene := get_tree().current_scene
+	if scene != null and scene.has_method("end_overworld_battle"):
+		scene.end_overworld_battle(won)
+		return
+	complete_overworld_battle(won)
+	get_tree().change_scene_to_file(WORLD_SCENE)
+
+
+func complete_overworld_battle(won: bool) -> void:
+	last_battle_won = won
+	has_battle_result = true
 	if not active_encounter_id.is_empty() and not defeated_encounters.has(active_encounter_id):
 		defeated_encounters.append(active_encounter_id)
 	active_encounter_id = ""
+	active_battle = null
+	pending_world_battle = false
+
+
+func current_battle() -> Node:
+	if active_battle != null and is_instance_valid(active_battle):
+		return active_battle
+	var scene := get_tree().current_scene
+	if scene == null:
+		return null
+	if scene.has_method("preview_player_ability"):
+		return scene
+	if scene.has_method("get_battle"):
+		return scene.get_battle()
+	return scene.get_node_or_null("Battle")
+
+
+func _start_world_battle() -> void:
+	var scene := get_tree().current_scene
+	if scene != null and scene.has_method("start_overworld_battle"):
+		scene.start_overworld_battle()
+		return
+	pending_world_battle = true
 	get_tree().change_scene_to_file(WORLD_SCENE)
 
 
