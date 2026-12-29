@@ -96,10 +96,10 @@ func _run_checks() -> void:
 	await process_frame
 	await process_frame
 	for index in range(party_battle.allies.size()):
-		if not _status_fits(party_battle.ally_status_labels[index]):
+		if not _status_fits(party_battle.ally_status_labels[index], party_battle._status_text(party_battle.allies[index])):
 			return
 	for index in range(party_battle.enemies.size()):
-		if not _status_fits(party_battle.enemy_status_labels[index]):
+		if not _status_fits(party_battle.enemy_status_labels[index], party_battle._status_text(party_battle.enemies[index])):
 			return
 	for card in party_allies.get_children() + party_enemies.get_children():
 		if not _expect(viewport_rect.encloses(card.get_global_rect()),
@@ -155,14 +155,14 @@ func _setup(preset: String, path: String, fighter_name: String, momentum: int) -
 	}
 
 
-func _status_fits(label: Label) -> bool:
+func _status_fits(label: Label, status_text: String) -> bool:
 	if label == null:
 		return _expect(false, "A 4v4 fighter card should expose a status label.")
 	var font := label.get_theme_font("font")
 	var font_size := label.get_theme_font_size("font_size")
-	var text_width := font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	var text_width := font.get_string_size(status_text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 	return _expect(text_width <= label.size.x + 0.5,
-			"4v4 status text should show Momentum, Skill, Grit, and Motive without clipping: " + label.text)
+			"4v4 status text should show Momentum, Skill, Grit, and Motive without clipping: " + status_text)
 
 
 func _expect(condition: bool, message: String) -> bool:
