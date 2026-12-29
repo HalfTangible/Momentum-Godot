@@ -146,7 +146,7 @@ func _build_ui() -> void:
 	_add_match_preset_button(preset_row, "4v4 Full Party", "4v4")
 
 	var hint := Label.new()
-	hint.text = "Configure 1-4 slots per side. Motive stays at least 1. Rematch keeps these numbers."
+	hint.text = "Configure 1-4 slots per side. Motive stays at least 1. Ward is on or off. Rematch keeps these values."
 	hint.add_theme_font_size_override("font_size", 8)
 	hint.add_theme_color_override("font_color", Color(0.76, 0.84, 0.73))
 	layout.add_child(hint)
@@ -307,7 +307,7 @@ func _make_slot_panel(parent: Control, is_player: bool, slot: int) -> Dictionary
 	var row_d := HBoxContainer.new()
 	row_d.add_theme_constant_override("separation", 3)
 	column.add_child(row_d)
-	fields["wards"] = _add_compact_spin(row_d, "Wd", 0, 9, 0)
+	fields["wards"] = _add_ward_toggle(row_d)
 	fields["preset"].item_selected.connect(_on_preset_selected.bind(fields))
 	fields["max_health"].value_changed.connect(_on_max_health_changed.bind(fields))
 	return fields
@@ -354,6 +354,25 @@ func _add_compact_spin(parent: Control, caption: String, min_value: float, max_v
 	return spin
 
 
+func _add_ward_toggle(parent: Control) -> CheckBox:
+	var box := VBoxContainer.new()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_theme_constant_override("separation", 0)
+	parent.add_child(box)
+	var label := Label.new()
+	label.text = "Ward"
+	label.add_theme_font_size_override("font_size", 8)
+	box.add_child(label)
+	var toggle := CheckBox.new()
+	toggle.text = "On"
+	toggle.button_pressed = false
+	toggle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	toggle.custom_minimum_size = Vector2(42, 14)
+	toggle.add_theme_font_size_override("font_size", 8)
+	box.add_child(toggle)
+	return toggle
+
+
 func _on_preset_selected(index: int, fields: Dictionary) -> void:
 	if applying_preset:
 		return
@@ -379,7 +398,7 @@ func _apply_preset(fields: Dictionary, preset_id: String) -> void:
 	fields["skill"].value = sheet.skill
 	fields["motive"].value = maxi(1, sheet.motive)
 	fields["shield"].value = 0
-	fields["wards"].value = 0
+	fields["wards"].button_pressed = false
 	applying_preset = false
 
 
@@ -394,7 +413,7 @@ func _apply_setup(fields: Dictionary, setup: Dictionary) -> void:
 	var sheet: CharacterSheet = load(_preset_by_id(preset_id)["path"])
 	fields["motive"].value = maxi(1, int(setup.get("motive", sheet.motive)))
 	fields["shield"].value = int(setup.get("shield", 0))
-	fields["wards"].value = int(setup.get("wards", 0))
+	fields["wards"].button_pressed = GameState.clamp_ward(setup.get("wards", 0)) > 0
 	applying_preset = false
 
 
@@ -439,7 +458,7 @@ func _collect_setup(fields: Dictionary) -> Dictionary:
 		"skill": int(fields["skill"].value),
 		"motive": maxi(1, int(fields["motive"].value)),
 		"shield": int(fields["shield"].value),
-		"wards": int(fields["wards"].value),
+		"wards": 1 if fields["wards"].button_pressed else 0,
 	}
 
 

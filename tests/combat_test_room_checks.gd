@@ -30,14 +30,14 @@ func _run_checks() -> void:
 	room.player_fields["skill"].value = 4
 	room.player_fields["motive"].value = 6
 	room.player_fields["shield"].value = 5
-	room.player_fields["wards"].value = 1
+	room.player_fields["wards"].button_pressed = true
 	room.enemy_fields["max_health"].value = 64
 	room.enemy_fields["health"].value = 60
 	room.enemy_fields["momentum"].value = 21
 	room.enemy_fields["skill"].value = 5
 	room.enemy_fields["motive"].value = 3
 	room.enemy_fields["shield"].value = 2
-	room.enemy_fields["wards"].value = 0
+	room.enemy_fields["wards"].button_pressed = false
 
 	var player_setup: Dictionary = room.collect_player_setup()
 	var enemy_setup: Dictionary = room.collect_enemy_setup()
@@ -65,7 +65,7 @@ func _run_checks() -> void:
 	if not _expect(int(battle.player["momentum"]) == 18 and int(battle.player["skill"]) == 4
 			and int(battle.player["motive"]) == 6 and int(battle.player["shield"]) == 5
 			and int(battle.player["wards"]) == 1,
-			"A test fight should use the custom player Momentum, Skill, Motive, Shield, and Wards."):
+			"A test fight should use the custom player Momentum, Skill, Motive, Shield, and Ward."):
 		return
 	if not _expect(int(battle.enemy["health"]) == 60 and int(battle.enemy["momentum"]) == 21
 			and battle.enemy["name"] == "Assassin",
@@ -78,7 +78,7 @@ func _run_checks() -> void:
 	await process_frame
 	battle = current_scene
 	if not _expect(int(battle.player["health"]) == 77 and int(battle.player["momentum"]) == 18
-			and int(battle.enemy["momentum"]) == 21,
+			and int(battle.enemy["momentum"]) == 21 and int(battle.player["wards"]) == 1,
 			"Rematch should restore the same custom starting values."):
 		return
 	if not _expect(int(game_state.combat_test_player_setup["shield"]) == int(rematch_setup["shield"]),
@@ -94,8 +94,9 @@ func _run_checks() -> void:
 		return
 	var restored_player: Dictionary = restored_room.collect_player_setup()
 	if not _expect(int(restored_player["health"]) == 77 and int(restored_player["momentum"]) == 18
-			and int(restored_player["shield"]) == 5,
-			"Edit Values should restore the previous custom starting values."):
+			and int(restored_player["shield"]) == 5 and int(restored_player["wards"]) == 1
+			and restored_room.player_fields["wards"].button_pressed,
+			"Edit Values should restore the previous custom starting values, including Ward."):
 		return
 	if not _expect(int(restored_room.player_fields["motive"].min_value) == 1
 			and int(restored_room.enemy_fields["motive"].min_value) == 1,
@@ -378,7 +379,7 @@ func _run_checks() -> void:
 	party_room.player_slots[1]["health"].value = 120
 	party_room.player_slots[3]["motive"].value = 6
 	party_room.enemy_slots[3]["momentum"].value = 19
-	party_room.enemy_slots[1]["wards"].value = 1
+	party_room.enemy_slots[1]["wards"].button_pressed = true
 	var party_player_setups: Array = party_room.collect_player_setups()
 	var party_enemy_setups: Array = party_room.collect_enemy_setups()
 	if not _expect(party_player_setups.size() == 4 and str(party_player_setups[1]["preset"]) == "vanguard",
@@ -423,6 +424,23 @@ func _run_checks() -> void:
 	if not _expect(int(slot_preview["overwhelming_hits"]) == 1,
 			"Per-slot Overwhelm previews should still apply the Heavy Attack bonus."):
 		return
+	battle.enemies[1]["shield"] = 22
+	battle.enemies[1]["wards"] = 0
+	battle.enemies[1]["grit"] = 0
+	battle.allies[0]["momentum"] = 20
+	var shielded_slot_preview: Dictionary = battle.preview_player_ability(heavy)
+	if not _expect(int(shielded_slot_preview["hp_lost"]) == 12
+			and str(shielded_slot_preview["summary"]).contains("34 dmg -> 12 after Shield"),
+			"Selected-target previews should account for that enemy's Shield."):
+		return
+	battle.enemies[1]["shield"] = 0
+	battle.enemies[1]["wards"] = 1
+	var warded_slot_preview: Dictionary = battle.preview_player_ability(heavy)
+	if not _expect(int(warded_slot_preview["hp_lost"]) == 0
+			and str(warded_slot_preview["summary"]).contains("Blocked by WARD"),
+			"Selected-target previews should report a Ward block on that enemy."):
+		return
+	battle.enemies[1]["wards"] = 0
 
 	battle.allies[0]["momentum"] = 20
 	battle.allies[0]["skill"] = 3
@@ -492,7 +510,7 @@ func _run_checks() -> void:
 	await process_frame
 	battle = current_scene
 	if not _expect(battle.allies.size() == 4 and int(battle.allies[0]["momentum"]) == 22
-			and int(battle.enemies[3]["momentum"]) == 19,
+			and int(battle.enemies[3]["momentum"]) == 19 and int(battle.enemies[1]["wards"]) == 1,
 			"4v4 Rematch should restore the same custom starting values."):
 		return
 
@@ -506,11 +524,26 @@ func _run_checks() -> void:
 	var restored_players: Array = party_room.collect_player_setups()
 	var restored_enemies: Array = party_room.collect_enemy_setups()
 	if not _expect(int(restored_players[0]["momentum"]) == 22 and int(restored_players[1]["health"]) == 120
-			and int(restored_enemies[3]["momentum"]) == 19 and int(restored_enemies[1]["wards"]) == 1,
-			"Edit Values should restore the previous 4v4 starting values."):
+			and int(restored_enemies[3]["momentum"]) == 19 and int(restored_enemies[1]["wards"]) == 1
+			and party_room.enemy_slots[1]["wards"].button_pressed,
+			"Edit Values should restore the previous 4v4 starting values, including the Ward toggle."):
+		return
+	if not _expect(party_room.player_slots[0]["wards"] is CheckBox
+			and party_room.enemy_slots[0]["wards"] is CheckBox,
+			"Quick Test should use an on/off Ward checkbox for every slot."):
 		return
 	if not _expect(int(party_room.player_slots[3]["motive"].min_value) == 1,
 			"Every 4v4 Motive input should stay at least 1."):
+		return
+	var clamp_players: Array = party_room.collect_player_setups()
+	var clamp_setup: Array = party_room.collect_enemy_setups()
+	clamp_setup[0]["wards"] = 4
+	game_state.begin_combat_test(clamp_players, clamp_setup)
+	await process_frame
+	await process_frame
+	battle = current_scene
+	if not _expect(int(battle.enemies[0]["wards"]) == 1,
+			"A Quick Test Ward value above 1 should clamp to on."):
 		return
 
 	for child in root.get_children():

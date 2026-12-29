@@ -30,6 +30,10 @@ func _run_checks() -> void:
 		if not _expect(viewport_rect.encloses(button.get_global_rect()),
 				button.text + " should be visible inside the viewport."):
 			return
+	var pass_button: Button = ability_buttons.get_node_or_null("PassButton")
+	if not _expect(pass_button != null and pass_button.text == "Pass",
+			"The player ability bar should include a Pass button."):
+		return
 
 	battle._show_category_abilities(AbilityDefinition.Category.OFFENSIVE)
 	await process_frame
@@ -69,6 +73,35 @@ func _run_checks() -> void:
 	var party_menu: PanelContainer = party_battle.get_node("BattleMargin/BattleLayout/AbilityMenu")
 	if not _expect(viewport_rect.encloses(party_menu.get_global_rect()),
 			"The 4v4 ability menu should stay inside the viewport."):
+		return
+
+	party_battle.allies[0]["shield"] = 10
+	party_battle.allies[1]["grit"] = 2
+	party_battle.allies[2]["wards"] = 1
+	party_battle.enemies[0]["shield"] = 8
+	party_battle.enemies[1]["wards"] = 1
+	party_battle.enemies[2]["grit"] = 2
+	party_battle.enemies[3]["shield"] = 6
+	party_battle.enemies[3]["grit"] = 2
+	party_battle.enemies[3]["wards"] = 1
+	party_battle._update_combatant_cards()
+	await process_frame
+	await process_frame
+	for card in party_allies.get_children() + party_enemies.get_children():
+		if not _expect(viewport_rect.encloses(card.get_global_rect()),
+				str(card.name) + " should stay within the 4v4 viewport with defense badges."):
+			return
+		var badges: Control = card.find_child("DefenseBadges", true, false)
+		if badges != null and badges.visible:
+			if not _expect(card.get_global_rect().encloses(badges.get_global_rect()),
+					str(card.name) + " defense badges should fit inside the fighter card."):
+				return
+			for badge in badges.get_children():
+				if badge.visible and not _expect(viewport_rect.encloses(badge.get_global_rect()),
+						str(card.name) + " " + str(badge.name) + " should stay inside the viewport."):
+					return
+	if not _expect(viewport_rect.encloses(party_menu.get_global_rect()),
+			"The 4v4 ability menu should stay inside the viewport after defense badges appear."):
 		return
 
 	print("UI layout checks passed.")

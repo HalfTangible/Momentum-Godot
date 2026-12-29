@@ -12,9 +12,10 @@ the editor from `scenes/maps/map_template.tscn`; see `docs/map-painting.md`.
 
 - Move with **WASD** or the **arrow keys**.
 - Walk into a marked forest encounter to start a battle.
-- Choose an ability category and then an ability. Click a combatant card, or
-  use **Tab / Q / E**, to pick a target. The highest current Momentum among
-  living fighters acts next.
+- Choose an ability category and then an ability, or press **Pass**. Click a
+  combatant card, or use **Tab / Q / E**, to pick a target. The highest current
+  Momentum among living fighters acts next. Passing sets Momentum to one below
+  the highest other living fighter, without raising it.
 - Use **Return to forest** after a battle.
 - Open `scenes/debug/combat_test_room.tscn` and run it with **F6** to start a
   Quick Test. Configure 1 to 4 slots per side, pick a sheet, override starting
@@ -39,8 +40,8 @@ the editor from `scenes/maps/map_template.tscn`; see `docs/map-painting.md`.
   `<= 0`. Every living fighter gains `+Motive` (still at least 1) and Grit
   resets to 0. KO'd fighters are excluded from turns, targeting, and refreshes.
 - Multi-hit attacks check Overwhelm for each hit and spend their configured
-  Momentum cost per hit. A Ward cancels just one hit and is consumed even when
-  that hit belongs to a multi-hit attack.
+  Momentum cost per hit. A Ward is on or off: it cancels the next hit, then
+  turns off. A fighter who is already warded cannot gain a second Ward.
 - Delayed spells pay their cost when cast, then resolve at the caster's next
   turn using the Momentum value recorded at casting. Resolving a spell uses up
   that turn.
@@ -48,9 +49,15 @@ the editor from `scenes/maps/map_template.tscn`; see `docs/map-painting.md`.
   Combo, Firebolt, Heavy Attack, Shield, Grit, and Ward.
 - Reusable Godot `CharacterSheet` and `AbilityDefinition` resources in `data/`
   drive the Hero and the Goblin, Wolf, Slime, Assassin, and Bruiser profiles.
-- Combat cards show Skill, Motive, and the Momentum needed to Overwhelm. Hover
-  an ability to preview expected damage, Overwhelm, remaining Momentum, and
-  whether you act again, the enemy acts, or a new round begins.
+- Combat cards show Skill, Motive, and the Momentum needed to Overwhelm. Active
+  Shield and Grit defenses appear as colored badges with their current values.
+  A Ward badge shows just `Ward` while that fighter is warded. Badges hide when
+  the defense is off. Hover a badge for a short explanation of what it does.
+- Hover an ability to preview expected damage, Overwhelm, remaining Momentum,
+  and whether you act again, the enemy acts, or a new round begins. Attack
+  previews use the same Shield, Ward, and Grit math as live hits, for example
+  `34 dmg -> 12 after Shield` or `Blocked by WARD`. Hover Pass to preview the
+  Momentum drop and who acts next.
 - Hits flash the struck combatant and spawn floating damage numbers. Overwhelm
   hits use larger red numbers, a heavier flash, and a short jolt. Combo hits
   stagger so each number stays readable. Wards pop a **WARD** label.
@@ -94,7 +101,7 @@ Open `scenes/debug/combat_test_room.tscn` in Redot or Godot and run the current
 scene with **F6**. Use **1v1 Classic**, **2v2 Frontline + Assassin**, or
 **4v4 Full Party**, or add/remove slots yourself. Choose a character sheet for
 each slot, including Hero, Vanguard, Mage, Scout, Assassin, and Bruiser.
-Override Health, Momentum, Skill, Motive, Shield, and Wards, then press
+Override Health, Momentum, Skill, Motive, Shield, and the Ward toggle, then press
 **Start Fight**. The room launches `scenes/battle.tscn`, so the fight uses the
 live combat rules. After a test fight, **Rematch (Same Values)** repeats the
 same starting numbers and **Edit Values** returns to the setup screen.
@@ -126,7 +133,8 @@ Verify battle controls fit the 480×270 logical viewport with:
 godot --headless --path . --script res://tests/ui_layout_checks.gd
 ```
 
-Verify the Quick Test room, 4v4 rematch overrides, and Overwhelm previews with:
+Verify the Quick Test room, 4v4 rematch overrides, Overwhelm previews, and
+defense-aware damage previews with:
 
 ```text
 godot --headless --path . --script res://tests/combat_test_room_checks.gd

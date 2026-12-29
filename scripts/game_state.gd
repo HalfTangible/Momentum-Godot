@@ -103,13 +103,21 @@ func apply_combatant_setup(combatant: Dictionary, setup: Dictionary) -> Dictiona
 	if setup.has("shield"):
 		combatant["shield"] = int(setup["shield"])
 	if setup.has("wards"):
-		combatant["wards"] = int(setup["wards"])
+		combatant["wards"] = clamp_ward(setup["wards"])
+	else:
+		combatant["wards"] = clamp_ward(combatant.get("wards", 0))
 	combatant["motive"] = clamp_motive(int(combatant.get("motive", 1)))
 	return combatant
 
 
 func clamp_motive(value: int) -> int:
 	return maxi(1, value)
+
+
+func clamp_ward(value: Variant) -> int:
+	if value is bool:
+		return 1 if value else 0
+	return 1 if int(value) > 0 else 0
 
 
 func get_party_size() -> int:
@@ -191,6 +199,8 @@ func _normalize_setup(setup: Dictionary) -> Dictionary:
 	var normalized := setup.duplicate(true)
 	if normalized.has("motive"):
 		normalized["motive"] = clamp_motive(int(normalized["motive"]))
+	if normalized.has("wards"):
+		normalized["wards"] = clamp_ward(normalized["wards"])
 	return normalized
 
 
