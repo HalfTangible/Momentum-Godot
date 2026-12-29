@@ -842,6 +842,10 @@ func _advance_until_player_turn() -> void:
 				return
 			continue
 		var ability: AbilityDefinition = _choose_enemy_ability(actor)
+		if ability == null:
+			_pass_enemy_turn(actor)
+			_finish_action()
+			continue
 		var target := _target_for_ability(actor, ability)
 		var target_is_enemy_side := str(target.get("side", "")) == "enemy"
 		if ability.delivery == AbilityDefinition.Delivery.DELAYED:
@@ -881,9 +885,13 @@ func _is_better_actor(candidate: Dictionary, current: Dictionary) -> bool:
 func _choose_enemy_ability(actor: Dictionary) -> AbilityDefinition:
 	var options := enemy_ability_options(actor)
 	if options.is_empty():
-		for ability in actor["abilities"]:
-			options.append(ability)
+		return null
 	return options.pick_random()
+
+
+func _pass_enemy_turn(actor: Dictionary) -> void:
+	actor["momentum"] = int(actor.get("momentum", 0)) - 1
+	_add_log(str(actor.get("name", "Enemy")) + " holds, with no usable ability.")
 
 
 func enemy_ability_options(actor: Dictionary) -> Array[AbilityDefinition]:

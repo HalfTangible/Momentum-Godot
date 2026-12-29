@@ -522,9 +522,17 @@ func _run_defense_badge_checks() -> bool:
 
 	battle.enemies[3]["abilities"] = [ward]
 	battle.enemies[3]["wards"] = 1
+	battle.enemies[3]["momentum"] = 12
 	var warded_options: Array = battle.enemy_ability_options(battle.enemies[3])
 	if not _expect(warded_options.is_empty(),
 			"Enemy AI should skip Ward when that enemy is already warded."):
+		return false
+	if not _expect(battle._choose_enemy_ability(battle.enemies[3]) == null,
+			"Enemy AI should not fall back to Ward after skipping it on an already-warded fighter."):
+		return false
+	battle._pass_enemy_turn(battle.enemies[3])
+	if not _expect(int(battle.enemies[3]["momentum"]) == 11 and int(battle.enemies[3]["wards"]) == 1,
+			"A warded enemy with no usable ability should pass and spend Momentum instead of stalling."):
 		return false
 	battle.enemies[3]["wards"] = 0
 	var open_options: Array = battle.enemy_ability_options(battle.enemies[3])
