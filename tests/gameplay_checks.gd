@@ -387,6 +387,10 @@ func _run_defense_badge_checks() -> bool:
 	battle.allies[0]["shield"] = 10
 	battle.allies[1]["grit"] = 2
 	battle.allies[2]["wards"] = 2
+	battle._update_combatant_cards()
+	if not _expect(int(battle.allies[2]["wards"]) == 1,
+			"Ward should clamp to on/off even if a stacked value is assigned."):
+		return false
 	battle.enemies[0]["shield"] = 8
 	battle.enemies[1]["wards"] = 1
 	battle.enemies[2]["grit"] = 2
@@ -401,8 +405,11 @@ func _run_defense_badge_checks() -> bool:
 			"An ally Shield badge should show its remaining points and hide empty defenses."):
 		return false
 	if not _expect(_badge_shown(battle, "player", 1, "grit", 2)
-			and _badge_shown(battle, "player", 2, "ward", 2),
-			"Ally Grit and stacked Ward badges should show their current values."):
+			and _badge_shown(battle, "player", 2, "ward", 1),
+			"Ally Grit badges should show their value, and Ward badges should show Ward without a count."):
+		return false
+	if not _expect(str(battle.defense_badge("player", 2, "ward").get_node("Value").text) == "Ward",
+			"A Ward badge should show just Ward, with no stack count."):
 		return false
 	if not _expect(_badge_shown(battle, "enemy", 0, "shield", 8)
 			and _badge_shown(battle, "enemy", 1, "ward", 1)
@@ -413,7 +420,7 @@ func _run_defense_badge_checks() -> bool:
 		return false
 	if not _expect(str(battle.defense_badge("player", 0, "shield").tooltip_text).contains("Shield absorbs")
 			and str(battle.defense_badge("player", 1, "grit").tooltip_text).contains("Grit reduces")
-			and str(battle.defense_badge("enemy", 1, "ward").tooltip_text).contains("Ward cancels"),
+			and str(battle.defense_badge("enemy", 1, "ward").tooltip_text).contains("blocks the next hit"),
 			"Defense badges should explain Shield, Grit, and Ward on hover."):
 		return false
 
@@ -492,6 +499,38 @@ func _run_defense_badge_checks() -> bool:
 			and _badge_shown(battle, "enemy", 2, "ward", 1),
 			"Shield and Ward badges should stay visible through a New Round refresh."):
 		return false
+
+	battle.allies[0]["wards"] = 1
+	battle.allies[0]["momentum"] = 10
+	battle.selected_ally_slot = 0
+	battle.active_side = "player"
+	battle.active_slot = 0
+	battle.player_turn = true
+	var already_preview: Dictionary = battle.preview_player_ability(ward)
+	if not _expect(str(already_preview.get("effect_text", "")).contains("Already warded")
+			and str(already_preview.get("summary", "")).contains("Already warded"),
+			"Warding an already-warded fighter should preview Already warded."):
+		return false
+	battle._execute_ability(battle.allies[0], battle.allies[0], ward)
+	if not _expect(int(battle.allies[0]["wards"]) == 1 and int(battle.allies[0]["momentum"]) == 10,
+			"Using Ward on an already-warded fighter should not add a second Ward or spend Momentum."):
+		return false
+	battle._select_ability(ward)
+	if not _expect(battle.player_turn and int(battle.allies[0]["wards"]) == 1,
+			"Selecting Ward on an already-warded ally should be blocked."):
+		return false
+
+	battle.enemies[3]["abilities"] = [ward]
+	battle.enemies[3]["wards"] = 1
+	var warded_options: Array = battle.enemy_ability_options(battle.enemies[3])
+	if not _expect(warded_options.is_empty(),
+			"Enemy AI should skip Ward when that enemy is already warded."):
+		return false
+	battle.enemies[3]["wards"] = 0
+	var open_options: Array = battle.enemy_ability_options(battle.enemies[3])
+	if not _expect(open_options.size() == 1 and open_options[0] == ward,
+			"Enemy AI should still consider Ward when the enemy is not warded."):
+		return false
 	return true
 
 
@@ -502,7 +541,11 @@ func _badge_shown(battle, side_name: String, slot: int, kind: String, value: int
 	if int(badge.get_meta("defense_value", -1)) != value:
 		return false
 	var label := badge.get_node_or_null("Value") as Label
-	return label != null and label.text.contains(str(value))
+	if label == null:
+		return false
+	if kind == "ward":
+		return label.text == "Ward"
+	return label.text.contains(str(value))
 
 
 func _badge_hidden(battle, side_name: String, slot: int, kind: String) -> bool:

@@ -199,6 +199,7 @@ func _stamp_combatant(combatant: Dictionary, side_name: String, slot: int) -> Di
 	combatant["side"] = side_name
 	combatant["slot"] = slot
 	_normalize_combatant_motive(combatant)
+	_normalize_combatant_ward(combatant)
 	if not combatant.has("pending_spells"):
 		combatant["pending_spells"] = []
 	if not combatant.has("abilities"):
@@ -736,10 +737,12 @@ func _show_category_abilities(category: AbilityDefinition.Category) -> void:
 			ability.ability_name + "\n" + str(ability.momentum_cost) + " Momentum",
 			Vector2(118, 34 if _is_crowded_layout() else 40)
 		)
+		button.set_meta("ability", ability)
 		button.pressed.connect(_select_ability.bind(ability))
 		button.mouse_entered.connect(_preview_ability.bind(ability))
 		button.focus_entered.connect(_preview_ability.bind(ability))
 		command_row.add_child(button)
+	_refresh_ability_button_states()
 
 
 func _clear_command_row() -> void:
@@ -757,6 +760,9 @@ func _make_button(text: String, minimum_size: Vector2) -> Button:
 
 func _select_ability(ability: AbilityDefinition) -> void:
 	if not player_turn or battle_over:
+		return
+	if _ward_already_active_for(ability):
+		_set_preview_text("Already warded")
 		return
 	player_turn = false
 	var actor := _active_combatant()
@@ -873,6 +879,14 @@ func _is_better_actor(candidate: Dictionary, current: Dictionary) -> bool:
 
 
 func _choose_enemy_ability(actor: Dictionary) -> AbilityDefinition:
+	var options := enemy_ability_options(actor)
+	if options.is_empty():
+		for ability in actor["abilities"]:
+			options.append(ability)
+	return options.pick_random()
+
+
+func enemy_ability_options(actor: Dictionary) -> Array[AbilityDefinition]:
 	var options: Array[AbilityDefinition] = []
 	for ability in actor["abilities"]:
 		if ability.category == AbilityDefinition.Category.OFFENSIVE:
@@ -883,8 +897,17 @@ func _choose_enemy_ability(actor: Dictionary) -> AbilityDefinition:
 				options.append(ability)
 	if options.is_empty():
 		for ability in actor["abilities"]:
+			if ability.ward_amount > 0 and _has_ward(actor):
+				continue
 			options.append(ability)
-	return options.pick_random()
+	elif _has_ward(actor):
+		var filtered: Array[AbilityDefinition] = []
+		for ability in options:
+			if ability.ward_amount > 0:
+				continue
+			filtered.append(ability)
+		options = filtered
+	return options
 
 
 func _cast_spell(
@@ -988,15 +1011,20 @@ func _execute_ability(
 		else:
 			_add_log(user["name"] + " braces " + str(target["name"]) + " with Grit "
 				+ str(ability.grit_amount) + " against the next round of attacks.")
+	var ward_blocked := false
 	if ability.ward_amount > 0:
-		target["wards"] = int(target["wards"]) + ability.ward_amount
-		if target == user or str(target.get("name", "")) == str(user.get("name", "")):
-			_add_log(user["name"] + " prepares " + str(ability.ward_amount) + " Ward.")
+		_normalize_combatant_ward(target)
+		if _has_ward(target):
+			ward_blocked = true
+			_add_log(str(target.get("name", "The target")) + " is already warded.")
 		else:
-			_add_log(user["name"] + " wards " + str(target["name"]) + " with "
-				+ str(ability.ward_amount) + " Ward.")
+			target["wards"] = 1
+			if target == user or str(target.get("name", "")) == str(user.get("name", "")):
+				_add_log(user["name"] + " prepares a Ward.")
+			else:
+				_add_log(user["name"] + " wards " + str(target["name"]) + ".")
 
-	if pay_momentum and not ability.momentum_cost_per_hit:
+	if pay_momentum and not ability.momentum_cost_per_hit and not ward_blocked:
 		user["momentum"] = int(user["momentum"]) - ability.momentum_cost
 	_ensure_valid_targets()
 	_update_combatant_cards()
@@ -1012,8 +1040,9 @@ func overwhelm_threshold(attacker: Dictionary, defender: Dictionary) -> int:
 
 
 func _apply_damage(target: Dictionary, incoming_damage: int) -> void:
-	if int(target["wards"]) > 0:
-		target["wards"] = int(target["wards"]) - 1
+	_normalize_combatant_ward(target)
+	if _has_ward(target):
+		target["wards"] = 0
 		_add_log(target["name"] + "'s Ward cancels a hit.")
 		return
 
@@ -1171,6 +1200,7 @@ func _update_combatant_cards() -> void:
 			selected_ally
 		)
 	_update_target_label()
+	_refresh_ability_button_states()
 	if turn_label != null and _living_count(allies) > 0 and _living_count(enemies) > 0 and not battle_over:
 		if player_turn:
 			var actor := _active_combatant()
@@ -1279,7 +1309,8 @@ func _update_defense_badges(
 		return
 	var shield := int(combatant.get("shield", 0))
 	var grit := int(combatant.get("grit", 0))
-	var wards := int(combatant.get("wards", 0))
+	_normalize_combatant_ward(combatant)
+	var wards := 1 if _has_ward(combatant) else 0
 	_set_defense_badge(shield_badges[index], "shield", shield, living and shield > 0)
 	_set_defense_badge(grit_badges[index], "grit", grit, living and grit > 0)
 	_set_defense_badge(ward_badges[index], "ward", wards, living and wards > 0)
@@ -1306,9 +1337,7 @@ func _defense_badge_label(kind: String, value: int) -> String:
 		"grit":
 			return "Grit %d" % value
 		"ward":
-			if _is_crowded_layout():
-				return "Wd %d" % value
-			return "Ward %d" % value if value != 1 else "Ward"
+			return "Ward"
 		_:
 			return str(value)
 
@@ -1320,9 +1349,7 @@ func _defense_badge_tooltip(kind: String, value: int) -> String:
 		"grit":
 			return "Grit reduces each incoming hit by %d (minimum 1) until the next round." % value
 		"ward":
-			if value == 1:
-				return "Ward cancels the next individual hit, then breaks."
-			return "Wards cancel incoming hits one at a time. Remaining: %d." % value
+			return "Ward blocks the next hit, then breaks."
 		_:
 			return ""
 
@@ -1353,6 +1380,7 @@ func preview_player_ability(ability: AbilityDefinition) -> Dictionary:
 	var sim_enemies := _clone_side(enemies)
 	var sim_actor := _find_clone(sim_allies, actor)
 	var preview_target := _preview_target_for(ability, sim_actor, sim_allies, sim_enemies)
+	_normalize_combatant_ward(preview_target)
 	var preview := {
 		"ability_name": ability.ability_name,
 		"damage_total": 0,
@@ -1378,7 +1406,10 @@ func preview_player_ability(ability: AbilityDefinition) -> Dictionary:
 	combat_log_enabled = false
 	hit_feedback_enabled = false
 	var round_reset := false
-	if ability.delivery == AbilityDefinition.Delivery.DELAYED:
+	if ability.ward_amount > 0 and _has_ward(preview_target):
+		preview["effect_text"] = "Already warded"
+		preview["already_warded"] = true
+	elif ability.delivery == AbilityDefinition.Delivery.DELAYED:
 		preview["cast_only"] = true
 		preview["cast_momentum"] = int(sim_actor["momentum"])
 		sim_actor["momentum"] = int(sim_actor["momentum"]) - ability.momentum_cost
@@ -1552,8 +1583,13 @@ func _simulate_execute_ability(
 			target["grit"] = ability.grit_amount
 			effects.append("Grit %d" % ability.grit_amount)
 		if ability.ward_amount > 0:
-			target["wards"] = int(target["wards"]) + ability.ward_amount
-			effects.append("+%d Ward" % ability.ward_amount)
+			_normalize_combatant_ward(target)
+			if _has_ward(target):
+				preview["effect_text"] = "Already warded"
+				preview["already_warded"] = true
+				return
+			target["wards"] = 1
+			effects.append("Ward")
 		preview["effect_text"] = ", ".join(effects)
 		user["momentum"] = int(user["momentum"]) - ability.momentum_cost
 
@@ -1638,6 +1674,35 @@ func _hit_defense_result(
 
 func _normalize_combatant_motive(combatant: Dictionary) -> void:
 	combatant["motive"] = maxi(1, int(combatant.get("motive", 1)))
+
+
+func _normalize_combatant_ward(combatant: Dictionary) -> void:
+	combatant["wards"] = 1 if int(combatant.get("wards", 0)) > 0 else 0
+
+
+func _has_ward(combatant: Dictionary) -> bool:
+	return int(combatant.get("wards", 0)) > 0
+
+
+func _ward_already_active_for(ability: AbilityDefinition) -> bool:
+	if ability == null or ability.ward_amount <= 0:
+		return false
+	var actor := _active_combatant()
+	var target := _target_for_ability(actor, ability)
+	return _has_ward(target)
+
+
+func _refresh_ability_button_states() -> void:
+	if command_row == null:
+		return
+	for child in command_row.get_children():
+		if not (child is Button) or not child.has_meta("ability"):
+			continue
+		var ability: AbilityDefinition = child.get_meta("ability")
+		var blocked := _ward_already_active_for(ability)
+		child.disabled = false
+		child.modulate = Color(0.55, 0.55, 0.55) if blocked else Color.WHITE
+		child.tooltip_text = "Already warded" if blocked else ""
 
 
 func _clone_combatant(combatant: Dictionary) -> Dictionary:
