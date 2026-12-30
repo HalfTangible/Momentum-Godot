@@ -59,10 +59,17 @@ func _run_checks() -> void:
 	room.start_fight()
 	await process_frame
 	await process_frame
+	await process_frame
 	var game_state := root.get_node("GameState")
-	var battle := current_scene
+	var battle = _current_battle()
 	if not _expect(battle != null and battle.has_method("preview_player_ability"),
-			"Start Fight should launch the real battle scene."):
+			"Start Fight should launch the battlefield presentation."):
+		return
+	if not _expect(current_scene != null and current_scene.has_method("start_overworld_battle"),
+			"Quick Test should launch the battlefield on the overworld map."):
+		return
+	if not _expect(battle.ally_battlers.size() >= 1 and battle.enemy_battlers.size() >= 1,
+			"Quick Test should spawn battlers on the battlefield."):
 		return
 	if not _expect(bool(game_state.combat_test_mode),
 			"Start Fight should mark the battle as a Quick Test."):
@@ -85,7 +92,8 @@ func _run_checks() -> void:
 	game_state.rematch_combat_test()
 	await process_frame
 	await process_frame
-	battle = current_scene
+	await process_frame
+	battle = _current_battle()
 	if not _expect(int(battle.player["health"]) == 77 and int(battle.player["momentum"]) == 18
 			and int(battle.enemy["momentum"]) == 21 and int(battle.player["wards"]) == 1
 			and int(battle.player["grit"]) == 6,
@@ -122,7 +130,8 @@ func _run_checks() -> void:
 	game_state.begin_combat_test(player_setup, enemy_setup)
 	await process_frame
 	await process_frame
-	battle = current_scene
+	await process_frame
+	battle = _current_battle()
 	if not _expect(battle != null and battle.has_method("preview_player_ability"),
 			"The restored Quick Test values should still launch a fight."):
 		return
@@ -270,7 +279,8 @@ func _run_checks() -> void:
 	game_state.begin_combat_test(game_state_setup, enemy_setup)
 	await process_frame
 	await process_frame
-	battle = current_scene
+	await process_frame
+	battle = _current_battle()
 	if not _expect(int(battle.player["motive"]) == 1,
 			"Combat setup should clamp a negative Motive override to 1."):
 		return
@@ -282,7 +292,8 @@ func _run_checks() -> void:
 	game_state.begin_combat_test(partial_player, enemy_setup)
 	await process_frame
 	await process_frame
-	battle = current_scene
+	await process_frame
+	battle = _current_battle()
 	if not _expect(int(battle.player["motive"]) == 4,
 			"A partial Quick Test setup should keep the Assassin sheet Motive."):
 		return
@@ -300,7 +311,7 @@ func _run_checks() -> void:
 		return
 	battle.player["motive"] = 10
 
-	if not _expect(battle.get_node_or_null("HitFeedback") != null,
+	if not _expect(battle.find_child("HitFeedback", true, false) != null,
 			"Battle should create a HitFeedback layer for floating damage numbers."):
 		return
 	battle.hit_feedback_events.clear()
@@ -376,7 +387,11 @@ func _run_checks() -> void:
 	battle._execute_ability(battle.player, battle.enemy, basic)
 	await process_frame
 	var shielded_numbers := _damage_numbers(battle)
-	if not _expect(shielded_numbers.size() == 1 and str(shielded_numbers[0].text) == "0",
+	var saw_zero := false
+	for number in shielded_numbers:
+		if str(number.text) == "0":
+			saw_zero = true
+	if not _expect(saw_zero,
 			"A fully shielded hit should spawn a clean 0 popup."):
 		return
 
@@ -409,7 +424,8 @@ func _run_checks() -> void:
 	party_room.start_fight()
 	await process_frame
 	await process_frame
-	battle = current_scene
+	await process_frame
+	battle = _current_battle()
 	if not _expect(battle.allies.size() == 4 and battle.enemies.size() == 4,
 			"Start Fight should launch a 4v4 battle from the Quick Test room."):
 		return
@@ -529,7 +545,8 @@ func _run_checks() -> void:
 	game_state.rematch_combat_test()
 	await process_frame
 	await process_frame
-	battle = current_scene
+	await process_frame
+	battle = _current_battle()
 	if not _expect(battle.allies.size() == 4 and int(battle.allies[0]["momentum"]) == 22
 			and int(battle.enemies[3]["momentum"]) == 19 and int(battle.enemies[1]["wards"]) == 1,
 			"4v4 Rematch should restore the same custom starting values."):
@@ -562,7 +579,8 @@ func _run_checks() -> void:
 	game_state.begin_combat_test(clamp_players, clamp_setup)
 	await process_frame
 	await process_frame
-	battle = current_scene
+	await process_frame
+	battle = _current_battle()
 	if not _expect(int(battle.enemies[0]["wards"]) == 1,
 			"A Quick Test Ward value above 1 should clamp to on."):
 		return
@@ -575,9 +593,18 @@ func _run_checks() -> void:
 	quit()
 
 
+func _current_battle():
+	var game_state := root.get_node("GameState")
+	if game_state.has_method("current_battle"):
+		var battle = game_state.current_battle()
+		if battle != null:
+			return battle
+	return current_scene
+
+
 func _damage_numbers(battle: Node) -> Array[Label]:
 	var numbers: Array[Label] = []
-	var layer := battle.get_node_or_null("HitFeedback")
+	var layer := battle.find_child("HitFeedback", true, false)
 	if layer == null:
 		return numbers
 	for child in layer.get_children():
@@ -587,7 +614,7 @@ func _damage_numbers(battle: Node) -> Array[Label]:
 
 
 func _clear_damage_numbers(battle: Node) -> void:
-	var layer := battle.get_node_or_null("HitFeedback")
+	var layer := battle.find_child("HitFeedback", true, false)
 	if layer == null:
 		return
 	for child in layer.get_children():

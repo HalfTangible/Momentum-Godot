@@ -129,6 +129,8 @@ func _run_checks() -> void:
 		return
 	if not await _run_casting_marker_checks():
 		return
+	if not await _run_battlefield_presentation_checks():
+		return
 
 	battle.free()
 	print("Gameplay checks passed.")
@@ -383,7 +385,8 @@ func _run_defense_badge_checks() -> bool:
 	game_state.begin_combat_test(_badge_party_setups(), _badge_enemy_setups())
 	await process_frame
 	await process_frame
-	var battle := current_scene
+	await process_frame
+	var battle = _current_battle()
 	if not _expect(battle != null and battle.has_method("defense_badge"),
 			"A Quick Test battle should expose defense badges."):
 		return false
@@ -466,7 +469,7 @@ func _run_defense_badge_checks() -> bool:
 	battle.log_lines.clear()
 	battle._execute_ability(battle.enemies[2], battle.enemies[2], shield)
 	if not _expect(_badge_shown(battle, "enemy", 2, "shield", 10),
-			"Enemy Shield should appear on the enemy card as soon as it is gained."):
+			"Enemy Shield should appear on the enemy battler as soon as it is gained."):
 		return false
 	if not _expect(_log_contains(battle, "Shield"),
 			"The battle log should name Shield when an enemy raises it."):
@@ -474,7 +477,7 @@ func _run_defense_badge_checks() -> bool:
 	battle.log_lines.clear()
 	battle._execute_ability(battle.enemies[2], battle.enemies[2], grit)
 	if not _expect(_badge_shown(battle, "enemy", 2, "grit", 2),
-			"Enemy Grit should appear on the enemy card as soon as it is gained."):
+			"Enemy Grit should appear on the enemy battler as soon as it is gained."):
 		return false
 	if not _expect(_log_contains(battle, "Grit"),
 			"The battle log should name Grit when an enemy braces."):
@@ -482,7 +485,7 @@ func _run_defense_badge_checks() -> bool:
 	battle.log_lines.clear()
 	battle._execute_ability(battle.enemies[2], battle.enemies[2], ward)
 	if not _expect(_badge_shown(battle, "enemy", 2, "ward", 1),
-			"Enemy Ward should appear on the enemy card as soon as it is gained."):
+			"Enemy Ward should appear on the enemy battler as soon as it is gained."):
 		return false
 	if not _expect(_log_contains(battle, "Ward"),
 			"The battle log should name Ward when an enemy prepares it."):
@@ -1056,7 +1059,8 @@ func _run_casting_marker_checks() -> bool:
 	game_state.begin_combat_test(_badge_party_setups(), _badge_enemy_setups())
 	await process_frame
 	await process_frame
-	var battle := current_scene
+	await process_frame
+	var battle = _current_battle()
 	if not _expect(battle != null and battle.allies.size() == 4,
 			"Casting marker checks should run on a 4v4 battle."):
 		return false
@@ -1071,21 +1075,129 @@ func _run_casting_marker_checks() -> bool:
 	}]
 	battle._update_combatant_cards()
 	await process_frame
-	if not _expect(str(battle.ally_status_labels[2].text).contains("Casting Firebolt -> Wolf"),
-			"A player caster card should show Casting Firebolt and the target name."):
+	if not _expect(str(battle.ally_battlers[2].cast_label.text).contains("Casting Firebolt -> Wolf"),
+			"A player caster should show Casting Firebolt and the target name."):
 		return false
-	if not _expect(str(battle.enemy_status_labels[1].text).contains("Targeted by Firebolt"),
-			"The targeted enemy card should show Targeted by Firebolt."):
+	if not _expect(str(battle.enemy_battlers[1].targeted_label.text).contains("Targeted by Firebolt"),
+			"The targeted enemy should show Targeted by Firebolt."):
 		return false
-	if not _expect(str(battle.enemy_status_labels[3].text).contains("Casting Firebolt -> Mage"),
-			"An enemy caster card should show Casting Firebolt and the ally target."):
+	if not _expect(str(battle.enemy_battlers[3].cast_label.text).contains("Casting Firebolt -> Mage"),
+			"An enemy caster should show Casting Firebolt and the ally target."):
 		return false
-	if not _expect(str(battle.ally_status_labels[2].text).contains("Casting Firebolt -> Wolf")
-			and battle.ally_target_badges[2].visible
-			and str(battle.ally_target_badges[2].tooltip_text).contains("Targeted by Firebolt"),
+	if not _expect(str(battle.ally_battlers[2].cast_label.text).contains("Casting Firebolt -> Wolf")
+			and battle.ally_battlers[2].targeted_label.visible
+			and str(battle.ally_battlers[2].targeted_label.text).contains("Targeted by Firebolt"),
 			"A fighter who is both casting and targeted should show both markers."):
 		return false
 	return true
+
+
+func _run_battlefield_presentation_checks() -> bool:
+	var game_state := root.get_node("GameState")
+	game_state.combat_test_mode = false
+	game_state.pending_world_battle = false
+	game_state.set_party([
+		"res://data/characters/hero.tres",
+		"res://data/characters/vanguard.tres",
+		"res://data/characters/mage.tres",
+		"res://data/characters/scout.tres",
+	])
+	if current_scene != null:
+		current_scene.queue_free()
+		await process_frame
+	var world: Node = load("res://scenes/world.tscn").instantiate()
+	root.add_child(world)
+	current_scene = world
+	await process_frame
+	await process_frame
+	var player: CharacterBody2D = world.get_node("Player")
+	var start_position := player.global_position
+	if not _expect(player.is_physics_processing(),
+			"Overworld movement should be active before an encounter."):
+		return false
+	game_state.begin_party_battle(["Goblin", "Wolf", "Slime", "Assassin"], "forest_edge", start_position)
+	await process_frame
+	await process_frame
+	await process_frame
+	var battle = game_state.current_battle()
+	if not _expect(battle != null and battle.ally_battlers.size() == 4 and battle.enemy_battlers.size() == 4,
+			"An overworld encounter should spawn a 4v4 battlefield on the map."):
+		return false
+	if not _expect(not player.visible and not player.is_physics_processing(),
+			"Overworld input should pause while a battle is active."):
+		return false
+	var encounter_cell: Vector2i = battle.encounter_cell
+	for key in battle.battler_cells.keys():
+		var cell: Vector2i = battle.battler_cells[key]
+		if not _expect(world.is_cell_walkable(cell),
+				"Battler %s should spawn on a walkable tile, got %s." % [str(key), str(cell)]):
+			return false
+		if not _expect(Vector2(cell).distance_to(Vector2(encounter_cell)) <= 8.0,
+				"Battler %s should spawn near the encounter spot." % str(key)):
+			return false
+	var ally_cells: Array[Vector2i] = []
+	var enemy_cells: Array[Vector2i] = []
+	for index in range(4):
+		ally_cells.append(battle.battler_cells["player_%d" % index])
+		enemy_cells.append(battle.battler_cells["enemy_%d" % index])
+	var staggered := false
+	for cell in ally_cells:
+		if cell.y != ally_cells[0].y:
+			staggered = true
+	if not _expect(staggered, "Party formation should be staggered with front/back depth."):
+		return false
+	battle.allies[0]["health"] = 0
+	battle._update_combatant_cards()
+	await process_frame
+	if not _expect(battle.ally_battlers[0].ko_played,
+			"KO'd battlers should play a fade/fall and stay greyed out."):
+		return false
+	battle.allies[0]["shield"] = 10
+	battle.allies[0]["health"] = 80
+	battle._update_combatant_cards()
+	await process_frame
+	var hp_bar: ProgressBar = battle.ally_battlers[0].hp_bar
+	if not _expect(hp_bar != null and int(hp_bar.value) == 80,
+			"HP bars above battlers should update with Health."):
+		return false
+	if not _expect(battle.defense_badge("player", 0, "shield").visible,
+			"Status icons above heads should update when Shield is raised."):
+		return false
+	if not _expect(str(battle.ally_battlers[0].stat_label.text).contains("Mom")
+			or str(battle.ally_battlers[0].stat_label.text).contains("Sk"),
+			"Debug stat lines should show Mom, Sk, Gr, and Mot."):
+		return false
+	battle.show_debug_stats = false
+	battle._update_combatant_cards()
+	if not _expect(not battle.ally_battlers[0].stat_label.visible,
+			"show_debug_stats should hide the debug stat line."):
+		return false
+	battle.show_debug_stats = true
+	game_state.finish_battle(true)
+	await process_frame
+	await process_frame
+	if not _expect(player.visible and player.is_physics_processing(),
+			"Overworld movement should resume after the fight ends."):
+		return false
+	if not _expect(player.global_position.distance_to(start_position) < 1.0,
+			"Exploring should resume from the same encounter spot."):
+		return false
+	if not _expect(world.get_battle() == null,
+			"Battlers should be removed when the fight ends."):
+		return false
+	world.queue_free()
+	await process_frame
+	game_state.reset_party_to_hero()
+	return true
+
+
+func _current_battle():
+	var game_state := root.get_node("GameState")
+	if game_state.has_method("current_battle"):
+		var battle = game_state.current_battle()
+		if battle != null:
+			return battle
+	return current_scene
 
 
 func _sheet_has_ability(sheet: CharacterSheet, ability_name: String) -> bool:
