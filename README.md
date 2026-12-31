@@ -21,6 +21,10 @@ the editor from `scenes/maps/map_template.tscn`; see `docs/map-painting.md`.
 - Open `scenes/debug/combat_test_room.tscn` and run it with **F6** to start a
   Quick Test. Configure 1 to 4 slots per side, pick a sheet, override starting
   values, then press **Start Fight**.
+- Create quest definitions and objectives in the Inspector; see
+  `docs/quest-authoring.md` for the event/flag API and turn-in flow.
+- Author portrait-and-choice dialogue trees in the Inspector; see
+  `docs/dialogue-authoring.md` for branches, choices, and flag conditions.
 
 ## Ported gameplay
 
@@ -148,6 +152,13 @@ Verify battle controls fit the 480×270 logical viewport with:
 
 ```text
 godot --headless --path . --script res://tests/ui_layout_checks.gd
+```
+
+Verify quest progress, persistence, and dialogue branching with:
+
+```text
+godot --headless --path . --script res://tests/quest_system_checks.gd
+godot --headless --path . --script res://tests/dialogue_system_checks.gd
 ```
 
 Verify the Quick Test room, 4v4 rematch overrides, Overwhelm previews, and

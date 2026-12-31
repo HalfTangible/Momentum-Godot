@@ -17,6 +17,8 @@ config/features=PackedStringArray("26.2", "GL Compatibility", "Redot")
 [autoload]
 
 GameState="*res://scripts/game_state.gd"
+QuestManager="*res://scripts/quest_manager.gd"
+DialogueManager="*res://scripts/dialogue_manager.gd"
 
 [display]
 

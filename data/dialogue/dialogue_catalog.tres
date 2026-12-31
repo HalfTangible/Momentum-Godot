@@ -1,0 +1,8 @@
+[gd_resource type="Resource" script_class="DialogueCatalog" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/dialogue_catalog.gd" id="1_catalog"]
+[ext_resource type="Script" path="res://scripts/dialogue_tree.gd" id="2_tree"]
+
+[resource]
+script = ExtResource("1_catalog")
+trees = Array[ExtResource("2_tree")]([])
