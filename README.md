@@ -9,6 +9,9 @@ repository was inspected read-only and has not been changed.
 Open `project.godot` with Redot 26.2 or Godot 4.5 or later, or run the project
 with the engine executable. The project starts on the Winlu exterior overworld. New maps can be painted in
 the editor from `scenes/maps/map_template.tscn`; see `docs/map-painting.md`.
+Every playable map uses `scripts/overworld.gd` so encounters and battles stay on
+that map. `GameState` talks to the registered overworld host instead of probing
+the current scene.
 
 - Move with **WASD** or the **arrow keys**.
 - Walk into a marked forest encounter to start a battle on the same map.

@@ -2,12 +2,10 @@ extends "res://scripts/combat_engine.gd"
 
 const Battlefield := preload("res://scripts/battlefield.gd")
 const BATTLER_SCRIPT := preload("res://scripts/battler.gd")
-const WORLD_SCENE_PATH := "res://scenes/world.tscn"
 
 @export var show_debug_stats := true
 
 var host_world: Node2D
-var owns_world := false
 var encounter_cell := Vector2i(12, 12)
 var ally_battlers: Array[Node2D] = []
 var enemy_battlers: Array[Node2D] = []
@@ -33,6 +31,8 @@ const PLAY_AREA := Rect2(8, 24, 464, 186)
 func _ready() -> void:
 	name = "Battle"
 	_setup_battlefield_host()
+	if host_world == null:
+		return
 	super._ready()
 	_refresh_presentation()
 	_refresh_commands()
@@ -147,15 +147,11 @@ func _fit_camera_to_formation() -> void:
 
 func _setup_battlefield_host() -> void:
 	var parent_world := get_parent() as Node2D
-	if parent_world != null and parent_world.get_node_or_null("Ground") != null:
-		host_world = parent_world
-		owns_world = false
-	else:
-		host_world = load(WORLD_SCENE_PATH).instantiate()
-		host_world.name = "BattleWorld"
-		owns_world = true
-		add_child(host_world)
-		move_child(host_world, 0)
+	if parent_world == null or parent_world.get_node_or_null("Ground") == null \
+			or not parent_world.has_method("start_overworld_battle"):
+		push_error("Battle must be hosted by an overworld map with a Ground layer.")
+		return
+	host_world = parent_world
 
 	if GameState.combat_test_mode:
 		encounter_cell = Battlefield.QUICK_TEST_CELL

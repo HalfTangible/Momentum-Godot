@@ -6,11 +6,26 @@ func _initialize() -> void:
 
 
 func _run_checks() -> void:
-	var battle: Node = load("res://scenes/battle.tscn").instantiate()
-	root.add_child(battle)
+	var game_state := root.get_node("GameState")
+	game_state.combat_test_mode = false
+	game_state.pending_world_battle = false
+	game_state.reset_party_to_hero()
+	root.get_node("QuestManager").reset_progress()
+	var world: Node = load("res://scenes/world.tscn").instantiate()
+	root.add_child(world)
+	current_scene = world
 	await process_frame
 	await process_frame
 	await process_frame
+	await _finish_dialogue()
+	var player: CharacterBody2D = world.get_node("Player")
+	game_state.begin_battle("Goblin", "forest_edge", player.global_position)
+	await process_frame
+	await process_frame
+	await process_frame
+	var battle = game_state.current_battle()
+	if not _expect(battle != null, "A hosted overworld battle should start for the layout check."):
+		return
 
 	var viewport_rect := Rect2(Vector2.ZERO, Vector2(480, 270))
 	var turn_strip: Control = battle.find_child("TurnOrderStrip", true, false)
@@ -66,10 +81,11 @@ func _run_checks() -> void:
 	if not _expect(ally_hp != null, "Each battler should have an HP bar above their head."):
 		return
 
-	battle.queue_free()
+	game_state.finish_battle(false)
+	await process_frame
+	world.queue_free()
 	await process_frame
 
-	var game_state := root.get_node("GameState")
 	game_state.begin_combat_test(_party_setups(), _enemy_setups())
 	await process_frame
 	await process_frame
@@ -139,7 +155,7 @@ func _run_checks() -> void:
 		"res://data/characters/scout.tres",
 	])
 	root.get_node("QuestManager").reset_progress()
-	var world: Node = load("res://scenes/world.tscn").instantiate()
+	world = load("res://scenes/world.tscn").instantiate()
 	root.add_child(world)
 	current_scene = world
 	await process_frame
@@ -154,7 +170,7 @@ func _run_checks() -> void:
 			dialogue_manager.advance_dialogue()
 		dialogue_guard += 1
 		await process_frame
-	var player: CharacterBody2D = world.get_node("Player")
+	player = world.get_node("Player")
 	game_state.encounter_position = Vector2.ZERO
 	game_state.begin_party_battle(["Goblin", "Wolf", "Slime", "Assassin"], "forest_edge", player.global_position)
 	await process_frame
@@ -214,6 +230,18 @@ func _run_checks() -> void:
 
 	print("UI layout checks passed.")
 	quit()
+
+
+func _finish_dialogue() -> void:
+	var dialogue_manager := root.get_node("DialogueManager")
+	var guard := 0
+	while dialogue_manager.is_dialogue_active() and guard < 32:
+		if dialogue_manager.is_waiting_for_choice():
+			dialogue_manager.choose_dialogue_option(0)
+		else:
+			dialogue_manager.advance_dialogue()
+		guard += 1
+		await process_frame
 
 
 func _party_setups() -> Array[Dictionary]:

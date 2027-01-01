@@ -242,6 +242,13 @@ func _check_world_scene() -> bool:
 		return false
 	if not _expect(template.get_node_or_null("Props") != null, "The map template should include a Props layer."):
 		return false
+	if not _expect(template.has_method("start_overworld_battle") and template.has_method("end_overworld_battle"),
+			"Painted maps should host overworld battles."):
+		return false
+	var marker = template.add_encounter_marker("template_probe", Vector2(120, 120))
+	if not _expect(marker != null and str(marker.encounter_id) == "template_probe",
+			"Painted maps should accept encounter markers."):
+		return false
 	if not _expect(template.get_node_or_null("Overhead") != null, "The map template should include an Overhead layer."):
 		return false
 	if not _expect(template.get_node_or_null("Player") != null, "The map template should spawn a player at runtime."):
