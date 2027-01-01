@@ -86,7 +86,7 @@ func finish_battle(won: bool) -> void:
 func complete_overworld_battle(won: bool) -> void:
 	last_battle_won = won
 	has_battle_result = true
-	if not active_encounter_id.is_empty() and not defeated_encounters.has(active_encounter_id):
+	if won and not active_encounter_id.is_empty() and not defeated_encounters.has(active_encounter_id):
 		defeated_encounters.append(active_encounter_id)
 	active_encounter_id = ""
 	active_battle = null

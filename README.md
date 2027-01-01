@@ -21,6 +21,18 @@ the editor from `scenes/maps/map_template.tscn`; see `docs/map-painting.md`.
 - Open `scenes/debug/combat_test_room.tscn` and run it with **F6** to start a
   Quick Test. Configure 1 to 4 slots per side, pick a sheet, override starting
   values, then press **Start Fight**.
+- Create quest definitions and objectives in the Inspector; see
+  `docs/quest-authoring.md` for the event/flag API and turn-in flow.
+- Author portrait-and-choice dialogue trees in the Inspector; see
+  `docs/dialogue-authoring.md` for branches, choices, and flag conditions.
+- Play the forest example: starting dialogue appears when the map loads, then
+  win all three marked encounters. A lost fight leaves that encounter in place.
+  Ending dialogue plays once after the last victory. **Continue**, **Enter**,
+  or **Space** advances dialogue. At **Are you ready to go?**, choose **Yes**
+  or **No** with the mouse, arrow keys, or **1** / **2**. Click **Save** in the
+  top-right to write quest progress. Editor and debug runs save to
+  `res://saves/quests.json`; release exports use `user://quests.json`. Without a
+  save, the next launch starts fresh and plays the opening dialogue again.
 
 ## Ported gameplay
 
@@ -88,9 +100,8 @@ ability framework are not reproduced.
 
 ## Migration gaps
 
-- The Unity dialogue graph/editor and its dialogue assets are not wired into the
-  playable scene; the checked-in dialogue assets do not provide a finished
-  story flow.
+- The Unity dialogue graph/editor is not ported. Godot uses Inspector-authored
+  quest and dialogue Resources, with a forest clear example on the test map.
 - Unity-only inspectors, custom ability/dialogue editors, ScriptableObject
   authoring tools, and editor tests have no direct Godot counterpart here.
 - The source has a single forest map and a test battle scene, not a finished
@@ -148,6 +159,15 @@ Verify battle controls fit the 480×270 logical viewport with:
 
 ```text
 godot --headless --path . --script res://tests/ui_layout_checks.gd
+```
+
+Verify quest progress, persistence, dialogue branching, and the forest example
+flow with:
+
+```text
+godot --headless --path . --script res://tests/quest_system_checks.gd
+godot --headless --path . --script res://tests/dialogue_system_checks.gd
+godot --headless --path . --script res://tests/quest_flow_checks.gd
 ```
 
 Verify the Quick Test room, 4v4 rematch overrides, Overwhelm previews, and

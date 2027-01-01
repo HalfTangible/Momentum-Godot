@@ -33,8 +33,22 @@ var _water_cells: Dictionary = {}
 const BATTLE_SCENE_PATH := "res://scenes/battle.tscn"
 const Battlefield := preload("res://scripts/battlefield.gd")
 
+const FOREST_QUEST_ID := &"clear_the_forest"
+const FOREST_ENCOUNTER_EVENT := &"defeat.forest_encounter"
+const START_DIALOGUE_ID := &"forest_quest_start"
+const END_DIALOGUE_ID := &"forest_quest_end"
+const START_DIALOGUE_SEEN_FLAG := &"dialogue.forest_quest.start_seen"
+const END_DIALOGUE_SEEN_FLAG := &"dialogue.forest_quest.end_seen"
+const FOREST_ENCOUNTER_IDS: Array[String] = ["forest_edge", "creek_path", "old_grove"]
+
 var battle_active := false
 var active_battle: Node
+var _quest_tracker: Label
+var _status_label: Label
+var _hud_canvas: CanvasLayer
+var _save_button: Button
+var _save_feedback: Label
+var _save_feedback_token := 0
 
 
 func _ready() -> void:
@@ -43,12 +57,16 @@ func _ready() -> void:
 	if _map_needs_paint():
 		_paint_terrain()
 	_create_boundaries()
+	_restore_cleared_encounters()
 	_create_encounters()
 	_create_player()
 	_create_hud()
+	_connect_story_signals()
 	if GameState.combat_test_mode or GameState.pending_world_battle:
 		GameState.pending_world_battle = false
 		call_deferred("start_overworld_battle")
+	elif not _is_battle_hosted():
+		call_deferred("_begin_forest_story")
 
 
 func world_pixel_size() -> Vector2:
@@ -242,6 +260,15 @@ func _add_wall(parent: Node2D, center: Vector2, size: Vector2) -> void:
 	parent.add_child(body)
 
 
+func _restore_cleared_encounters() -> void:
+	if GameState.combat_test_mode:
+		return
+	for encounter_id in FOREST_ENCOUNTER_IDS:
+		if QuestManager.get_flag(_encounter_cleared_flag(encounter_id)) \
+				and not GameState.defeated_encounters.has(encounter_id):
+			GameState.defeated_encounters.append(encounter_id)
+
+
 func _create_encounters() -> void:
 	_add_encounter("forest_edge", _tile_center(Vector2i(9, 11)), Color(1.0, 0.78, 0.54))
 	_add_encounter("creek_path", _tile_center(Vector2i(30, 11)), Color(0.76, 0.9, 0.55))
@@ -291,7 +318,9 @@ func _add_encounter(encounter_id: String, position: Vector2, tint: Color) -> voi
 
 
 func _on_encounter_body_entered(body: Node2D, encounter_id: String) -> void:
-	if battle_active or not body.is_in_group("player"):
+	if battle_active or DialogueManager.is_dialogue_active() or not body.is_in_group("player"):
+		return
+	if GameState.combat_test_mode:
 		return
 	if GameState.defeated_encounters.has(encounter_id):
 		return
@@ -326,9 +355,15 @@ func end_overworld_battle(won: bool) -> void:
 	active_battle = null
 	GameState.active_battle = null
 	battle_active = false
-	if not GameState.active_encounter_id.is_empty():
-		_remove_encounter(GameState.active_encounter_id)
+	var encounter_id := GameState.active_encounter_id
+	if won and not encounter_id.is_empty():
+		_remove_encounter(encounter_id)
+		_record_encounter_victory(encounter_id)
 	GameState.complete_overworld_battle(won)
+	_refresh_quest_tracker()
+	_show_battle_result_if_needed()
+	if won:
+		_try_play_ending_dialogue()
 
 
 func get_battle() -> Node:
@@ -359,6 +394,8 @@ func _create_player() -> void:
 
 func _create_hud() -> void:
 	var canvas := CanvasLayer.new()
+	canvas.name = "OverworldHud"
+	_hud_canvas = canvas
 	add_child(canvas)
 
 	var panel := PanelContainer.new()
@@ -372,20 +409,212 @@ func _create_hud() -> void:
 	label.add_theme_color_override("font_color", Color(0.91, 0.94, 0.86))
 	panel.add_child(label)
 
-	if GameState.has_battle_result:
-		var message := "Victory! The forest is quiet again." if GameState.last_battle_won \
-			else "Defeat. The encounter has passed; take a moment to regroup."
-		_add_status_message(canvas, message)
-		GameState.has_battle_result = false
+	_quest_tracker = Label.new()
+	_quest_tracker.name = "QuestTracker"
+	_quest_tracker.position = Vector2(8, 36)
+	_quest_tracker.add_theme_font_size_override("font_size", 12)
+	_quest_tracker.add_theme_color_override("font_color", Color(0.86, 0.93, 0.78))
+	canvas.add_child(_quest_tracker)
+	_refresh_quest_tracker()
+	_create_save_controls(canvas)
+
+	_show_battle_result_if_needed()
+
+
+func _create_save_controls(canvas: CanvasLayer) -> void:
+	if GameState.combat_test_mode or _is_battle_hosted():
+		return
+	_save_button = Button.new()
+	_save_button.name = "SaveButton"
+	_save_button.text = "Save"
+	_save_button.position = Vector2(428, 8)
+	_save_button.size = Vector2(44, 22)
+	_save_button.focus_mode = Control.FOCUS_NONE
+	_save_button.add_theme_font_size_override("font_size", 12)
+	_save_button.pressed.connect(_on_save_pressed)
+	canvas.add_child(_save_button)
+
+	_save_feedback = Label.new()
+	_save_feedback.name = "SaveFeedback"
+	_save_feedback.position = Vector2(392, 32)
+	_save_feedback.add_theme_font_size_override("font_size", 12)
+	_save_feedback.add_theme_color_override("font_color", Color(1.0, 0.9, 0.57))
+	_save_feedback.visible = false
+	canvas.add_child(_save_feedback)
+
+
+func _on_save_pressed() -> void:
+	if GameState.combat_test_mode or battle_active:
+		return
+	if QuestManager.save_progress():
+		_show_save_feedback("Game saved")
+	else:
+		_show_save_feedback("Save failed")
+
+
+func _show_save_feedback(message: String) -> void:
+	if _save_feedback == null or not is_instance_valid(_save_feedback):
+		return
+	_save_feedback_token += 1
+	var token := _save_feedback_token
+	_save_feedback.text = message
+	_save_feedback.visible = true
+	await get_tree().create_timer(1.6).timeout
+	if token == _save_feedback_token and _save_feedback != null and is_instance_valid(_save_feedback):
+		_save_feedback.visible = false
+
+
+func _show_battle_result_if_needed() -> void:
+	if not GameState.has_battle_result or _hud_canvas == null:
+		return
+	var skip_status := GameState.last_battle_won and _should_play_ending_dialogue()
+	if skip_status:
+		_clear_status_message()
+	else:
+		var message := "Victory! The path is clear." if GameState.last_battle_won \
+			else "Defeat. The encounter is still waiting; regroup and try again."
+		_add_status_message(_hud_canvas, message)
+	GameState.has_battle_result = false
+
+
+func _clear_status_message() -> void:
+	if _status_label != null and is_instance_valid(_status_label):
+		_status_label.queue_free()
+	_status_label = null
 
 
 func _add_status_message(canvas: CanvasLayer, message: String) -> void:
-	var label := Label.new()
-	label.text = message
-	label.position = Vector2(8, 36)
-	label.add_theme_font_size_override("font_size", 12)
-	label.add_theme_color_override("font_color", Color(1.0, 0.9, 0.57))
-	canvas.add_child(label)
+	_clear_status_message()
+	_status_label = Label.new()
+	_status_label.name = "BattleStatus"
+	_status_label.text = message
+	_status_label.position = Vector2(8, 54)
+	_status_label.add_theme_font_size_override("font_size", 12)
+	_status_label.add_theme_color_override("font_color", Color(1.0, 0.9, 0.57))
+	canvas.add_child(_status_label)
+
+
+func _connect_story_signals() -> void:
+	if not DialogueManager.dialogue_started.is_connected(_on_dialogue_started):
+		DialogueManager.dialogue_started.connect(_on_dialogue_started)
+	if not DialogueManager.dialogue_finished.is_connected(_on_dialogue_finished):
+		DialogueManager.dialogue_finished.connect(_on_dialogue_finished)
+	if not QuestManager.objective_updated.is_connected(_on_objective_updated):
+		QuestManager.objective_updated.connect(_on_objective_updated)
+	if not QuestManager.quest_started.is_connected(_on_quest_started):
+		QuestManager.quest_started.connect(_on_quest_started)
+	if not QuestManager.quest_completed.is_connected(_on_quest_completed):
+		QuestManager.quest_completed.connect(_on_quest_completed)
+
+
+func _begin_forest_story() -> void:
+	if _story_blocked():
+		return
+	_ensure_forest_quest_started()
+	_refresh_quest_tracker()
+	if not QuestManager.get_flag(START_DIALOGUE_SEEN_FLAG):
+		DialogueManager.start_dialogue(START_DIALOGUE_ID)
+		return
+	_try_play_ending_dialogue()
+
+
+func _ensure_forest_quest_started() -> void:
+	if QuestManager.is_quest_turned_in(FOREST_QUEST_ID) or QuestManager.is_quest_active(FOREST_QUEST_ID):
+		return
+	QuestManager.start_quest(FOREST_QUEST_ID)
+
+
+func _record_encounter_victory(encounter_id: String) -> void:
+	if GameState.combat_test_mode or encounter_id.is_empty():
+		return
+	var cleared_flag := _encounter_cleared_flag(encounter_id)
+	if QuestManager.get_flag(cleared_flag):
+		return
+	QuestManager.set_flag(cleared_flag)
+	QuestManager.record_event(FOREST_ENCOUNTER_EVENT)
+
+
+func _try_play_ending_dialogue() -> void:
+	if _story_blocked() or DialogueManager.is_dialogue_active():
+		return
+	if not _should_play_ending_dialogue():
+		return
+	DialogueManager.start_dialogue(END_DIALOGUE_ID)
+
+
+func _should_play_ending_dialogue() -> bool:
+	return QuestManager.is_quest_complete(FOREST_QUEST_ID) \
+		and not QuestManager.get_flag(END_DIALOGUE_SEEN_FLAG)
+
+
+func _story_blocked() -> bool:
+	return GameState.combat_test_mode or GameState.pending_world_battle \
+		or battle_active or _is_battle_hosted() or DialogueManager.is_dialogue_active()
+
+
+func _is_battle_hosted() -> bool:
+	var parent := get_parent()
+	return parent != null and parent.has_method("preview_player_ability")
+
+
+func _on_dialogue_started(_tree_id: StringName) -> void:
+	_set_player_movement_enabled(false)
+
+
+func _on_dialogue_finished(tree_id: StringName) -> void:
+	if tree_id == START_DIALOGUE_ID:
+		QuestManager.set_flag(START_DIALOGUE_SEEN_FLAG)
+	elif tree_id == END_DIALOGUE_ID:
+		QuestManager.set_flag(END_DIALOGUE_SEEN_FLAG)
+		if QuestManager.can_turn_in(FOREST_QUEST_ID):
+			QuestManager.turn_in_quest(FOREST_QUEST_ID)
+	_refresh_quest_tracker()
+	if not battle_active:
+		_set_player_movement_enabled(true)
+
+
+func _on_quest_started(_quest_id: StringName) -> void:
+	_refresh_quest_tracker()
+
+
+func _on_objective_updated(_quest_id: StringName, _objective_id: StringName, _progress: int, _target: int) -> void:
+	_refresh_quest_tracker()
+
+
+func _on_quest_completed(_quest_id: StringName) -> void:
+	_refresh_quest_tracker()
+
+
+func _refresh_quest_tracker() -> void:
+	if _quest_tracker == null or not is_instance_valid(_quest_tracker):
+		return
+	if GameState.combat_test_mode or _is_battle_hosted():
+		_quest_tracker.text = ""
+		_quest_tracker.visible = false
+		return
+	var definition := QuestManager.get_quest_definition(FOREST_QUEST_ID)
+	if definition == null:
+		_quest_tracker.visible = false
+		return
+	_quest_tracker.visible = true
+	if QuestManager.is_quest_turned_in(FOREST_QUEST_ID):
+		_quest_tracker.text = "%s — complete" % definition.title
+		return
+	var progress := QuestManager.get_objective_progress(FOREST_QUEST_ID, &"defeat_forest_encounters")
+	var target := 3
+	if not definition.objectives.is_empty():
+		target = definition.objectives[0].target_count
+	_quest_tracker.text = "%s  %d/%d encounters" % [definition.title, progress, target]
+
+
+func _set_player_movement_enabled(enabled: bool) -> void:
+	var player := get_node_or_null("Player")
+	if player != null and player.has_method("set_movement_enabled"):
+		player.set_movement_enabled(enabled)
+
+
+func _encounter_cleared_flag(encounter_id: String) -> StringName:
+	return StringName("encounter.%s.cleared" % encounter_id)
 
 
 func _panel_style(color: Color) -> StyleBoxFlat:

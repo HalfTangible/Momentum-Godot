@@ -131,17 +131,29 @@ func _run_checks() -> void:
 		await process_frame
 	game_state.combat_test_mode = false
 	game_state.pending_world_battle = false
+	game_state.defeated_encounters.clear()
 	game_state.set_party([
 		"res://data/characters/hero.tres",
 		"res://data/characters/vanguard.tres",
 		"res://data/characters/mage.tres",
 		"res://data/characters/scout.tres",
 	])
+	root.get_node("QuestManager").reset_progress()
 	var world: Node = load("res://scenes/world.tscn").instantiate()
 	root.add_child(world)
 	current_scene = world
 	await process_frame
 	await process_frame
+	await process_frame
+	var dialogue_manager := root.get_node("DialogueManager")
+	var dialogue_guard := 0
+	while dialogue_manager.is_dialogue_active() and dialogue_guard < 32:
+		if dialogue_manager.is_waiting_for_choice():
+			dialogue_manager.choose_dialogue_option(0)
+		else:
+			dialogue_manager.advance_dialogue()
+		dialogue_guard += 1
+		await process_frame
 	var player: CharacterBody2D = world.get_node("Player")
 	game_state.encounter_position = Vector2.ZERO
 	game_state.begin_party_battle(["Goblin", "Wolf", "Slime", "Assassin"], "forest_edge", player.global_position)

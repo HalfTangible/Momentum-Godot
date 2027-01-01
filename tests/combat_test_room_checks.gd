@@ -74,6 +74,9 @@ func _run_checks() -> void:
 	if not _expect(bool(game_state.combat_test_mode),
 			"Start Fight should mark the battle as a Quick Test."):
 		return
+	if not _expect(not root.get_node("DialogueManager").is_dialogue_active(),
+			"Quick Test should not start overworld quest dialogue."):
+		return
 	if not _expect(int(battle.player["health"]) == 77 and int(battle.player["max_health"]) == 88,
 			"A test fight should use the custom player Health values."):
 		return
