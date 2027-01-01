@@ -67,6 +67,25 @@ func _run_checks() -> void:
 	if not _expect(quest_manager.get_flag(&"dialogue.forest_quest.start_seen"),
 			"Starting dialogue should be marked as seen after it finishes."):
 		return
+	if not _expect(not quest_manager.has_save_file(),
+			"Finishing the opening dialogue should not write a save file automatically."):
+		return
+	var save_button: Button = world.find_child("SaveButton", true, false)
+	if not _expect(save_button != null and save_button.visible,
+			"The overworld should show a Save button."):
+		return
+	if not _expect(Rect2(Vector2.ZERO, Vector2(480, 270)).encloses(save_button.get_global_rect())
+			and save_button.get_global_rect().position.y < 40.0,
+			"The Save button should stay in the top-right, away from the dialogue box."):
+		return
+	save_button.pressed.emit()
+	await process_frame
+	var save_feedback: Label = world.find_child("SaveFeedback", true, false)
+	if not _expect(quest_manager.has_save_file()
+			and save_feedback != null and save_feedback.visible
+			and save_feedback.text == "Game saved",
+			"Clicking Save should write the save and show Game saved."):
+		return
 
 	if not await _fight(world, game_state, "forest_edge", false):
 		return
@@ -79,6 +98,9 @@ func _run_checks() -> void:
 		return
 	if not _expect(not dialogue_manager.is_dialogue_active() and player.movement_enabled,
 			"Returning from a defeat should restore control without replaying dialogue."):
+		return
+	if not _expect(quest_manager.get_flag(&"dialogue.forest_quest.start_seen"),
+			"The opening-seen flag should stay set for the current session after battle."):
 		return
 
 	if not await _fight(world, game_state, "forest_edge", true):
@@ -161,6 +183,10 @@ func _run_checks() -> void:
 		return
 	if not _expect(not dialogue_manager.is_dialogue_active(),
 			"Quick Test should not play forest quest dialogue."):
+		return
+	var quick_test_world := current_scene
+	if not _expect(quick_test_world == null or quick_test_world.find_child("SaveButton", true, false) == null,
+			"Quick Test should not show the overworld Save button."):
 		return
 
 	quest_manager.reset_progress()

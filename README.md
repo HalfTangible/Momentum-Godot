@@ -29,7 +29,9 @@ the editor from `scenes/maps/map_template.tscn`; see `docs/map-painting.md`.
   win all three marked encounters. A lost fight leaves that encounter in place.
   Ending dialogue plays once after the last victory. **Continue**, **Enter**,
   or **Space** advances dialogue. At **Are you ready to go?**, choose **Yes**
-  or **No** with the mouse, arrow keys, or **1** / **2**.
+  or **No** with the mouse, arrow keys, or **1** / **2**. Click **Save** in the
+  top-right to write quest progress. Without a save, the next launch starts
+  fresh and plays the opening dialogue again.
 
 ## Ported gameplay
 

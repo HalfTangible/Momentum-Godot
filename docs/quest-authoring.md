@@ -3,7 +3,9 @@
 Godot supports object-oriented design. A quest is an editable `QuestDefinition`
 Resource, and each objective is a `QuestObjective` Resource. These are data
 objects, not scene nodes. `QuestManager` is an autoload that owns the player's
-runtime progress and saves it to `user://quests.json`.
+runtime progress in memory. The overworld **Save** button writes that progress
+to `user://quests.json`. Startup still loads an existing save. If there is no
+save, the game starts fresh.
 
 ## Create a quest
 
@@ -73,6 +75,8 @@ turned in, so it cannot be claimed twice. Read state using `is_quest_active`,
 `is_quest_complete`, `is_quest_turned_in`, `is_objective_complete`,
 `get_objective_progress`, and `get_flag`.
 
+Quest and flag changes stay in memory until `QuestManager.save_progress()` is
+called. The overworld **Save** button does that and shows **Game saved**.
 The save contains objective progress, active/turned-in status, and global
 flags. It does not contain quest definitions or rewards; those remain in the
 project's Resources.
@@ -105,6 +109,8 @@ To play it:
    available.
 4. Repeat until all three encounters are won. Ending dialogue plays once, then
    control returns.
+5. Click **Save** in the top-right to keep quest progress and dialogue flags.
+   Without a save, the next launch starts fresh and plays the opening again.
 
 ## Check the system
 

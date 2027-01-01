@@ -80,7 +80,6 @@ func start_quest(quest_id: StringName) -> bool:
 		push_error("Cannot start unknown quest: %s" % key)
 		return false
 	var state: Dictionary = _state_for(key)
-	var previous_state: Dictionary = state.duplicate(true)
 	if bool(state["turned_in"]) or bool(state["active"]):
 		return false
 	state["active"] = true
@@ -89,9 +88,6 @@ func start_quest(quest_id: StringName) -> bool:
 			var objective_key := str(objective.objective_id)
 			state["progress"][objective_key] = 1 if get_flag(objective.flag_id) else 0
 	_quest_states[key] = state
-	if not _save_progress():
-		_quest_states[key] = previous_state
-		return false
 	quest_started.emit(StringName(key))
 	_emit_completion_if_ready(key, false)
 	return true
@@ -102,7 +98,6 @@ func record_event(event_id: StringName, amount: int = 1) -> bool:
 	if event_key.is_empty() or amount < 1:
 		push_error("record_event requires a non-empty event_id and positive amount.")
 		return false
-	var previous_states: Dictionary = _quest_states.duplicate(true)
 	var objective_updates: Array[Dictionary] = []
 	var completed_quests: Array[StringName] = []
 	var changed := false
@@ -132,9 +127,6 @@ func record_event(event_id: StringName, amount: int = 1) -> bool:
 		if not was_complete and _is_complete_from_state(quest_id, state):
 			completed_quests.append(StringName(quest_id))
 	if changed:
-		if not _save_progress():
-			_quest_states = previous_states
-			return false
 		for update in objective_updates:
 			objective_updated.emit(
 				update["quest_id"], update["objective_id"], update["progress"], update["target"]
@@ -158,8 +150,6 @@ func set_flags(values: Dictionary) -> bool:
 			push_error("set_flags requires non-empty flag IDs and boolean values.")
 			return false
 		normalized[key] = values[flag_id]
-	var previous_flags: Dictionary = _flags.duplicate(true)
-	var previous_states: Dictionary = _quest_states.duplicate(true)
 	var objective_updates: Array[Dictionary] = []
 	var completed_quests: Array[StringName] = []
 	var changed_flags: Array[StringName] = []
@@ -196,10 +186,6 @@ func set_flags(values: Dictionary) -> bool:
 		_quest_states[quest_id] = state
 		if not was_complete and _is_complete_from_state(quest_id, state):
 			completed_quests.append(StringName(quest_id))
-	if not _save_progress():
-		_flags = previous_flags
-		_quest_states = previous_states
-		return false
 	for changed_flag_id in changed_flags:
 		flag_changed.emit(changed_flag_id, bool(_flags[str(changed_flag_id)]))
 	for update in objective_updates:
@@ -257,16 +243,20 @@ func turn_in_quest(quest_id: StringName) -> bool:
 		return false
 	var key := str(quest_id)
 	var state: Dictionary = _state_for(key)
-	var previous_state: Dictionary = state.duplicate(true)
 	state["active"] = false
 	state["turned_in"] = true
 	_quest_states[key] = state
-	if not _save_progress():
-		_quest_states[key] = previous_state
-		return false
 	var reward: Dictionary = _definitions[key].reward.duplicate(true)
 	quest_turned_in.emit(StringName(key), reward)
 	return true
+
+
+func save_progress() -> bool:
+	return _save_progress()
+
+
+func has_save_file() -> bool:
+	return FileAccess.file_exists(save_path)
 
 
 func reset_progress() -> void:

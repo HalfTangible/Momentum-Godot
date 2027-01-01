@@ -57,7 +57,9 @@ with **Yes** and **No**. **Yes** continues to **Good! Time to kick some hide.**
 **Fight three battles to prove yourself.** `data/dialogue/forest_quest_end.tres`
 plays once after the last forest encounter is won. Returning from battle does
 not replay either conversation. The flags `dialogue.forest_quest.start_seen`
-and `dialogue.forest_quest.end_seen` record that each tree has finished.
+and `dialogue.forest_quest.end_seen` record that each tree has finished for the
+current session. Those flags are written to disk only when the player clicks
+**Save**. If the game is closed without saving, the next launch starts fresh.
 
 Quick Test skips both trees so combat setup stays uninterrupted.
 

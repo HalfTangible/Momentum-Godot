@@ -46,6 +46,9 @@ var active_battle: Node
 var _quest_tracker: Label
 var _status_label: Label
 var _hud_canvas: CanvasLayer
+var _save_button: Button
+var _save_feedback: Label
+var _save_feedback_token := 0
 
 
 func _ready() -> void:
@@ -62,7 +65,7 @@ func _ready() -> void:
 	if GameState.combat_test_mode or GameState.pending_world_battle:
 		GameState.pending_world_battle = false
 		call_deferred("start_overworld_battle")
-	else:
+	elif not _is_battle_hosted():
 		call_deferred("_begin_forest_story")
 
 
@@ -413,8 +416,52 @@ func _create_hud() -> void:
 	_quest_tracker.add_theme_color_override("font_color", Color(0.86, 0.93, 0.78))
 	canvas.add_child(_quest_tracker)
 	_refresh_quest_tracker()
+	_create_save_controls(canvas)
 
 	_show_battle_result_if_needed()
+
+
+func _create_save_controls(canvas: CanvasLayer) -> void:
+	if GameState.combat_test_mode or _is_battle_hosted():
+		return
+	_save_button = Button.new()
+	_save_button.name = "SaveButton"
+	_save_button.text = "Save"
+	_save_button.position = Vector2(428, 8)
+	_save_button.size = Vector2(44, 22)
+	_save_button.focus_mode = Control.FOCUS_NONE
+	_save_button.add_theme_font_size_override("font_size", 12)
+	_save_button.pressed.connect(_on_save_pressed)
+	canvas.add_child(_save_button)
+
+	_save_feedback = Label.new()
+	_save_feedback.name = "SaveFeedback"
+	_save_feedback.position = Vector2(392, 32)
+	_save_feedback.add_theme_font_size_override("font_size", 12)
+	_save_feedback.add_theme_color_override("font_color", Color(1.0, 0.9, 0.57))
+	_save_feedback.visible = false
+	canvas.add_child(_save_feedback)
+
+
+func _on_save_pressed() -> void:
+	if GameState.combat_test_mode or battle_active:
+		return
+	if QuestManager.save_progress():
+		_show_save_feedback("Game saved")
+	else:
+		_show_save_feedback("Save failed")
+
+
+func _show_save_feedback(message: String) -> void:
+	if _save_feedback == null or not is_instance_valid(_save_feedback):
+		return
+	_save_feedback_token += 1
+	var token := _save_feedback_token
+	_save_feedback.text = message
+	_save_feedback.visible = true
+	await get_tree().create_timer(1.6).timeout
+	if token == _save_feedback_token and _save_feedback != null and is_instance_valid(_save_feedback):
+		_save_feedback.visible = false
 
 
 func _show_battle_result_if_needed() -> void:
@@ -501,7 +548,13 @@ func _should_play_ending_dialogue() -> bool:
 
 
 func _story_blocked() -> bool:
-	return GameState.combat_test_mode or GameState.pending_world_battle or battle_active
+	return GameState.combat_test_mode or GameState.pending_world_battle \
+		or battle_active or _is_battle_hosted() or DialogueManager.is_dialogue_active()
+
+
+func _is_battle_hosted() -> bool:
+	var parent := get_parent()
+	return parent != null and parent.has_method("preview_player_ability")
 
 
 func _on_dialogue_started(_tree_id: StringName) -> void:
@@ -535,7 +588,7 @@ func _on_quest_completed(_quest_id: StringName) -> void:
 func _refresh_quest_tracker() -> void:
 	if _quest_tracker == null or not is_instance_valid(_quest_tracker):
 		return
-	if GameState.combat_test_mode:
+	if GameState.combat_test_mode or _is_battle_hosted():
 		_quest_tracker.text = ""
 		_quest_tracker.visible = false
 		return

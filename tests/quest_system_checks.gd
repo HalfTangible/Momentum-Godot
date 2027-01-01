@@ -20,7 +20,10 @@ func _run_checks() -> void:
 	if not _expect(manager.set_flags({"story.first_choice": true, "story.second_choice": false})
 			and manager.get_flag(&"story.first_choice")
 			and not manager.get_flag(&"story.second_choice"),
-			"Multiple dialogue/story flags should update in one save operation."):
+			"Multiple dialogue/story flags should update together in memory."):
+		return
+	if not _expect(not manager.has_save_file(),
+			"Flag changes should stay in memory until the player saves."):
 		return
 
 	var quest = QUEST_DEFINITION_SCRIPT.new()
@@ -67,6 +70,12 @@ func _run_checks() -> void:
 			and not manager.turn_in_quest(&"test_rescue"),
 			"A quest should only be turned in once."):
 		return
+	if not _expect(not manager.has_save_file(),
+			"Quest progress should not write a save file until save_progress is called."):
+		return
+	if not _expect(manager.save_progress() and manager.has_save_file(),
+			"save_progress should write the current quest state to disk."):
+		return
 
 	var loaded_manager = manager_script.new()
 	loaded_manager.save_path = manager.save_path
@@ -76,7 +85,7 @@ func _run_checks() -> void:
 	if not _expect(loaded_manager.get_flag(&"map.forest.exited")
 			and loaded_manager.get_objective_progress(&"test_rescue", &"rescue_puppies") == 3
 			and loaded_manager.is_quest_turned_in(&"test_rescue"),
-			"Flags, progress, and turn-in state should persist between sessions."):
+			"Flags, progress, and turn-in state should persist after an explicit save."):
 		return
 	if not _expect(loaded_manager.get_quest_definition(&"test_rescue").reward["coins"] == 25,
 			"Rewards should come from the quest definition, not the save data."):
