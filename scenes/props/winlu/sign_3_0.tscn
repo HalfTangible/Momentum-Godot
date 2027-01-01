@@ -1,0 +1,43 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://assets/tiles/winlu/characters/!Signs.png" id="1_ujeym"]
+[ext_resource type="Script" path="res://scripts/winlu_animated_prop.gd" id="2_7sx4s"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_iv6r2"]
+atlas = ExtResource("1_ujeym")
+region = Rect2(432, 0, 48, 48)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_avybm"]
+atlas = ExtResource("1_ujeym")
+region = Rect2(480, 0, 48, 48)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_6u5h4"]
+atlas = ExtResource("1_ujeym")
+region = Rect2(528, 0, 48, 48)
+filter_clip = true
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_kq6qk"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_iv6r2")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_avybm")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_6u5h4")
+}],
+"loop": 1,
+"name": &"default",
+"speed": 6.0
+}]
+
+[node name="sign_3_0" type="AnimatedSprite2D" unique_id=368683992]
+texture_filter = 1
+sprite_frames = SubResource("SpriteFrames_kq6qk")
+autoplay = "default"
+centered = false
+script = ExtResource("2_7sx4s")

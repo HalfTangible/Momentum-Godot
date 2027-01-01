@@ -1,0 +1,35 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://assets/tiles/winlu/characters/!$Waterwheel_vertical.png" id="1_i06hi"]
+[ext_resource type="Script" path="res://scripts/winlu_animated_prop.gd" id="2_jpvsj"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_5jbth"]
+atlas = ExtResource("1_i06hi")
+region = Rect2(0, 144, 144, 144)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_7xckn"]
+atlas = ExtResource("1_i06hi")
+region = Rect2(144, 144, 144, 144)
+filter_clip = true
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_d2imb"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_5jbth")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_7xckn")
+}],
+"loop": 1,
+"name": &"default",
+"speed": 6.0
+}]
+
+[node name="waterwheel_vertical_right" type="AnimatedSprite2D" unique_id=1995140988]
+texture_filter = 1
+sprite_frames = SubResource("SpriteFrames_d2imb")
+autoplay = "default"
+centered = false
+script = ExtResource("2_jpvsj")

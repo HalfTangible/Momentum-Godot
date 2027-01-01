@@ -1,0 +1,35 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://assets/tiles/winlu/characters/!Roof_Windows.png" id="1_auynq"]
+[ext_resource type="Script" path="res://scripts/winlu_animated_prop.gd" id="2_hg4fj"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_docu6"]
+atlas = ExtResource("1_auynq")
+region = Rect2(576, 432, 96, 144)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_7seyj"]
+atlas = ExtResource("1_auynq")
+region = Rect2(672, 432, 96, 144)
+filter_clip = true
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_vwc7g"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_docu6")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_7seyj")
+}],
+"loop": 1,
+"name": &"default",
+"speed": 6.0
+}]
+
+[node name="roof_window_2_3" type="AnimatedSprite2D" unique_id=1530445944]
+texture_filter = 1
+sprite_frames = SubResource("SpriteFrames_vwc7g")
+autoplay = "default"
+centered = false
+script = ExtResource("2_hg4fj")

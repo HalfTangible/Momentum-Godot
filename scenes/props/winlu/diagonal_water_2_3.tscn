@@ -1,0 +1,43 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://assets/tiles/winlu/characters/!diagonal_water.png" id="1_2377x"]
+[ext_resource type="Script" path="res://scripts/winlu_animated_prop.gd" id="2_d6b1v"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_7i6jq"]
+atlas = ExtResource("1_2377x")
+region = Rect2(288, 144, 48, 48)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_vgpbb"]
+atlas = ExtResource("1_2377x")
+region = Rect2(336, 144, 48, 48)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_jvek3"]
+atlas = ExtResource("1_2377x")
+region = Rect2(384, 144, 48, 48)
+filter_clip = true
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_gneaa"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_7i6jq")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_vgpbb")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_jvek3")
+}],
+"loop": 1,
+"name": &"default",
+"speed": 6.0
+}]
+
+[node name="diagonal_water_2_3" type="AnimatedSprite2D" unique_id=411813128]
+texture_filter = 1
+sprite_frames = SubResource("SpriteFrames_gneaa")
+autoplay = "default"
+centered = false
+script = ExtResource("2_d6b1v")

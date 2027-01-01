@@ -1,0 +1,43 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://assets/tiles/winlu/characters/!Fantasy_chimney.png" id="1_d7jqy"]
+[ext_resource type="Script" path="res://scripts/winlu_animated_prop.gd" id="2_0weys"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_aradp"]
+atlas = ExtResource("1_d7jqy")
+region = Rect2(144, 432, 48, 144)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_dk41v"]
+atlas = ExtResource("1_d7jqy")
+region = Rect2(192, 432, 48, 144)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ghflu"]
+atlas = ExtResource("1_d7jqy")
+region = Rect2(240, 432, 48, 144)
+filter_clip = true
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_jnf5m"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_aradp")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_dk41v")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ghflu")
+}],
+"loop": 1,
+"name": &"default",
+"speed": 6.0
+}]
+
+[node name="chimney_1_3" type="AnimatedSprite2D" unique_id=1481150387]
+texture_filter = 1
+sprite_frames = SubResource("SpriteFrames_jnf5m")
+autoplay = "default"
+centered = false
+script = ExtResource("2_0weys")

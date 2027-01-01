@@ -1,0 +1,43 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://assets/tiles/winlu/characters/!waterfall_animation.png" id="1_2yr4p"]
+[ext_resource type="Script" path="res://scripts/winlu_animated_prop.gd" id="2_540kn"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_gyutj"]
+atlas = ExtResource("1_2yr4p")
+region = Rect2(432, 384, 48, 96)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_8unqd"]
+atlas = ExtResource("1_2yr4p")
+region = Rect2(480, 384, 48, 96)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_8172a"]
+atlas = ExtResource("1_2yr4p")
+region = Rect2(528, 384, 48, 96)
+filter_clip = true
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_hohkp"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_gyutj")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_8unqd")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_8172a")
+}],
+"loop": 1,
+"name": &"default",
+"speed": 6.0
+}]
+
+[node name="waterfall_foam_7_0" type="AnimatedSprite2D" unique_id=2051668273]
+texture_filter = 1
+sprite_frames = SubResource("SpriteFrames_hohkp")
+autoplay = "default"
+centered = false
+script = ExtResource("2_540kn")
