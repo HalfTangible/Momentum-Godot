@@ -120,6 +120,38 @@ func _run_checks() -> void:
 	if dialogue_manager.call("is_dialogue_active"):
 		_fail("The flag-gated follow-up branch should finish the conversation.")
 		return
+
+	if not dialogue_manager.call("start_dialogue", &"forest_quest_start"):
+		_fail("The forest opening dialogue should start from the catalog.")
+		return
+	if dialogue_manager.current_dialogue_text() \
+			!= "The forest paths are marked with trouble. Three encounters stand between me and a quiet wood.":
+		_fail("The forest opening should keep its first line.")
+		return
+	dialogue_manager.call("advance_dialogue")
+	if dialogue_manager.current_dialogue_text() != "Are you ready to go?":
+		_fail("The forest opening should ask if the player is ready.")
+		return
+	dialogue_manager.call("advance_dialogue")
+	await process_frame
+	if not dialogue_manager.call("is_waiting_for_choice") \
+			or dialogue_manager.current_choice_texts() != PackedStringArray(["Yes", "No"]):
+		_fail("The ready question should present Yes and No.")
+		return
+	dialogue_manager.call("move_choice_focus", 1)
+	dialogue_manager.call("confirm_focused_choice")
+	await process_frame
+	if dialogue_manager.current_dialogue_text() != "Well, okay, have fun dying":
+		_fail("Choosing No with the keyboard should play the reluctant reply.")
+		return
+	dialogue_manager.call("advance_dialogue")
+	if dialogue_manager.current_dialogue_text() != "Fight three battles to prove yourself.":
+		_fail("The No branch should continue to the shared closing line.")
+		return
+	dialogue_manager.call("advance_dialogue")
+	if dialogue_manager.call("is_dialogue_active"):
+		_fail("The forest opening should finish after the shared closing line.")
+		return
 	print("Dialogue system checks passed.")
 	quit()
 

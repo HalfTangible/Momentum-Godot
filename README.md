@@ -28,7 +28,8 @@ the editor from `scenes/maps/map_template.tscn`; see `docs/map-painting.md`.
 - Play the forest example: starting dialogue appears when the map loads, then
   win all three marked encounters. A lost fight leaves that encounter in place.
   Ending dialogue plays once after the last victory. **Continue**, **Enter**,
-  or **Space** advances dialogue.
+  or **Space** advances dialogue. At **Are you ready to go?**, choose **Yes**
+  or **No** with the mouse, arrow keys, or **1** / **2**.
 
 ## Ported gameplay
 

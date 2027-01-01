@@ -11,6 +11,8 @@ var _text: Label
 var _choice_prompt: Label
 var _choices: VBoxContainer
 var _continue_button: Button
+var _choice_buttons: Array[Button] = []
+var _focused_choice_index := 0
 
 
 func _ready() -> void:
@@ -23,6 +25,8 @@ func show_box(box: DialogueBox) -> void:
 	_choice_prompt.hide()
 	_choices.hide()
 	_continue_button.show()
+	_choice_buttons.clear()
+	_focused_choice_index = 0
 	_panel.offset_top = -116
 	_portrait.texture = box.portrait
 	_portrait.visible = box.portrait != null
@@ -39,21 +43,63 @@ func current_dialogue_text() -> String:
 	return _text.text if _text != null else ""
 
 
+func is_showing_choices() -> bool:
+	return _choices != null and _choices.visible and not _choice_buttons.is_empty()
+
+
+func current_choice_texts() -> PackedStringArray:
+	var texts: PackedStringArray = []
+	for button in _choice_buttons:
+		if button != null and is_instance_valid(button):
+			texts.append(button.text)
+	return texts
+
+
+func focused_choice_index() -> int:
+	return _focused_choice_index
+
+
+func focus_choice(index: int) -> void:
+	if _choice_buttons.is_empty():
+		return
+	_focused_choice_index = clampi(index, 0, _choice_buttons.size() - 1)
+	var button := _choice_buttons[_focused_choice_index]
+	if button != null and is_instance_valid(button):
+		button.grab_focus()
+
+
+func move_choice_focus(delta: int) -> void:
+	if _choice_buttons.is_empty():
+		return
+	var next_index := posmod(_focused_choice_index + delta, _choice_buttons.size())
+	focus_choice(next_index)
+
+
+func confirm_focused_choice() -> void:
+	if not is_showing_choices():
+		return
+	_on_choice_pressed(_focused_choice_index)
+
+
 func show_choices(prompt: String, choices: Array[DialogueChoice]) -> void:
 	_clear_choices()
 	_choice_prompt.text = prompt
 	_choice_prompt.visible = not prompt.is_empty()
+	_focused_choice_index = 0
 	for index in range(choices.size()):
 		var button := Button.new()
 		button.text = choices[index].text
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.focus_mode = Control.FOCUS_NONE
+		button.focus_mode = Control.FOCUS_ALL
 		button.add_theme_font_size_override("font_size", 13)
 		button.pressed.connect(_on_choice_pressed.bind(index))
+		button.focus_entered.connect(_on_choice_focused.bind(index))
 		_choices.add_child(button)
+		_choice_buttons.append(button)
 	_choices.show()
 	_continue_button.hide()
-	_panel.offset_top = -maxi(132, 104 + choices.size() * 24)
+	_panel.offset_top = -maxi(148, 112 + choices.size() * 26)
+	call_deferred("focus_choice", 0)
 
 
 func _build_panel() -> void:
@@ -123,9 +169,44 @@ func _build_panel() -> void:
 	content.add_child(controls)
 
 
+func _unhandled_input(event: InputEvent) -> void:
+	if not is_showing_choices():
+		return
+	if event.is_action_pressed("ui_down") or event.is_action_pressed("ui_focus_next"):
+		move_choice_focus(1)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("ui_up") or event.is_action_pressed("ui_focus_prev"):
+		move_choice_focus(-1)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("ui_accept"):
+		confirm_focused_choice()
+		get_viewport().set_input_as_handled()
+	elif event is InputEventKey and event.pressed and not event.echo:
+		var key_event := event as InputEventKey
+		var number_index := _number_key_index(key_event)
+		if number_index >= 0 and number_index < _choice_buttons.size():
+			focus_choice(number_index)
+			confirm_focused_choice()
+			get_viewport().set_input_as_handled()
+
+
+func _number_key_index(event: InputEventKey) -> int:
+	if event.keycode >= KEY_1 and event.keycode <= KEY_9:
+		return int(event.keycode - KEY_1)
+	if event.keycode >= KEY_KP_1 and event.keycode <= KEY_KP_9:
+		return int(event.keycode - KEY_KP_1)
+	return -1
+
+
 func _clear_choices() -> void:
+	_choice_buttons.clear()
+	_focused_choice_index = 0
 	for child in _choices.get_children():
 		child.queue_free()
+
+
+func _on_choice_focused(index: int) -> void:
+	_focused_choice_index = index
 
 
 func _on_choice_pressed(index: int) -> void:

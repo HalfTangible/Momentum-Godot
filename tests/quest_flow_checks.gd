@@ -23,8 +23,9 @@ func _run_checks() -> void:
 			and dialogue_manager.current_tree_id() == &"forest_quest_start",
 			"Loading the test map should start the forest quest opening dialogue."):
 		return
-	if not _expect(dialogue_manager.current_dialogue_text().contains("Three encounters"),
-			"Starting dialogue should describe the forest encounters."):
+	if not _expect(dialogue_manager.current_dialogue_text()
+			== "The forest paths are marked with trouble. Three encounters stand between me and a quiet wood.",
+			"Starting dialogue should open with the forest encounter line."):
 		return
 	var player: CharacterBody2D = world.get_node("Player")
 	if not _expect(not player.movement_enabled,
@@ -33,6 +34,30 @@ func _run_checks() -> void:
 	if not _expect(quest_manager.is_quest_active(&"clear_the_forest")
 			and quest_manager.get_objective_progress(&"clear_the_forest", &"defeat_forest_encounters") == 0,
 			"The forest quest should start when the map loads."):
+		return
+	dialogue_manager.advance_dialogue()
+	if not _expect(dialogue_manager.current_dialogue_text() == "Are you ready to go?",
+			"The second opening line should ask if the player is ready."):
+		return
+	dialogue_manager.advance_dialogue()
+	await process_frame
+	if not _expect(dialogue_manager.is_waiting_for_choice()
+			and dialogue_manager.current_choice_texts() == PackedStringArray(["Yes", "No"]),
+			"The opening question should offer Yes and No choices."):
+		return
+	dialogue_manager.move_choice_focus(1)
+	if not _expect(dialogue_manager.focused_choice_index() == 1,
+			"Keyboard focus should move from Yes to No."):
+		return
+	dialogue_manager.move_choice_focus(-1)
+	dialogue_manager.confirm_focused_choice()
+	await process_frame
+	if not _expect(dialogue_manager.current_dialogue_text() == "Good! Time to kick some hide.",
+			"Choosing Yes should play the ready reply."):
+		return
+	dialogue_manager.advance_dialogue()
+	if not _expect(dialogue_manager.current_dialogue_text() == "Fight three battles to prove yourself.",
+			"Both opening branches should continue to the shared closing line."):
 		return
 	if not await _finish_dialogue(dialogue_manager):
 		return
@@ -159,7 +184,10 @@ func _load_world() -> Node:
 func _finish_dialogue(dialogue_manager: Node) -> bool:
 	var guard := 0
 	while dialogue_manager.is_dialogue_active() and guard < 32:
-		dialogue_manager.advance_dialogue()
+		if dialogue_manager.is_waiting_for_choice():
+			dialogue_manager.choose_dialogue_option(0)
+		else:
+			dialogue_manager.advance_dialogue()
 		guard += 1
 		await process_frame
 	return _expect(not dialogue_manager.is_dialogue_active(),

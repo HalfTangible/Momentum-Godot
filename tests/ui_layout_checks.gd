@@ -148,7 +148,10 @@ func _run_checks() -> void:
 	var dialogue_manager := root.get_node("DialogueManager")
 	var dialogue_guard := 0
 	while dialogue_manager.is_dialogue_active() and dialogue_guard < 32:
-		dialogue_manager.advance_dialogue()
+		if dialogue_manager.is_waiting_for_choice():
+			dialogue_manager.choose_dialogue_option(0)
+		else:
+			dialogue_manager.advance_dialogue()
 		dialogue_guard += 1
 		await process_frame
 	var player: CharacterBody2D = world.get_node("Player")

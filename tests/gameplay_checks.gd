@@ -1205,7 +1205,10 @@ func _finish_active_dialogue() -> bool:
 		return false
 	var guard := 0
 	while dialogue_manager.is_dialogue_active() and guard < 32:
-		dialogue_manager.advance_dialogue()
+		if dialogue_manager.is_waiting_for_choice():
+			dialogue_manager.choose_dialogue_option(0)
+		else:
+			dialogue_manager.advance_dialogue()
 		guard += 1
 		await process_frame
 	return _expect(not dialogue_manager.is_dialogue_active(),

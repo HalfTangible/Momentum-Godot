@@ -98,7 +98,9 @@ battlefield placement and skips this quest flow.
 To play it:
 
 1. Run the project. Starting dialogue appears on the forest map.
-2. Press **Continue**, **Enter**, or **Space** to finish the opening lines.
+2. Press **Continue**, **Enter**, or **Space** through the opening lines.
+   When asked **Are you ready to go?**, pick **Yes** or **No** with the mouse,
+   arrow keys, or **1** / **2**.
 3. Walk into a marked encounter and win the fight. A loss leaves the marker
    available.
 4. Repeat until all three encounters are won. Ending dialogue plays once, then
