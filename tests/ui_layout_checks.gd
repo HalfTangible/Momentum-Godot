@@ -10,6 +10,7 @@ func _run_checks() -> void:
 	game_state.combat_test_mode = false
 	game_state.pending_world_battle = false
 	game_state.reset_party_to_hero()
+	root.get_node("SaveManager").reset_save()
 	root.get_node("QuestManager").reset_progress()
 	var world: Node = load("res://scenes/world.tscn").instantiate()
 	root.add_child(world)

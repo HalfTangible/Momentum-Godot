@@ -3,11 +3,12 @@
 Godot supports object-oriented design. A quest is an editable `QuestDefinition`
 Resource, and each objective is a `QuestObjective` Resource. These are data
 objects, not scene nodes. `QuestManager` is an autoload that owns the player's
-runtime progress in memory. The overworld **Save** button writes that progress
-to disk. `QuestManager.default_save_path()` chooses the file: editor and debug
-runs use `res://saves/quests.json`, which can appear in the FileSystem dock
-after a rescan. Exported release builds use `user://quests.json`. Startup still
-loads an existing save. If there is no save, the game starts fresh.
+runtime progress in memory. The overworld **Save** button writes the versioned
+game save through `SaveManager`. `SavePaths.default_save_path()` chooses the
+file: editor and debug runs use `res://saves/game.json`, which can appear in
+the FileSystem dock after a rescan. Exported release builds use
+`user://game.json`. Startup still loads an existing save. If there is no save,
+the game starts fresh. A corrupt save reports an error on the overworld.
 
 ## Create a quest
 
@@ -77,14 +78,16 @@ turned in, so it cannot be claimed twice. Read state using `is_quest_active`,
 `is_quest_complete`, `is_quest_turned_in`, `is_objective_complete`,
 `get_objective_progress`, and `get_flag`.
 
-Quest and flag changes stay in memory until `QuestManager.save_progress()` is
-called. The overworld **Save** button does that and shows **Game saved**.
-The save contains objective progress, active/turned-in status, and global
-flags. It does not contain quest definitions or rewards; those remain in the
-project's Resources.
+Quest and flag changes stay in memory until the player clicks **Save**.
+The overworld **Save** button writes `SaveManager.save_game()` and shows
+**Game saved**. The save contains version, map path, player position, party
+and HP, cleared encounters, objective progress, active/turned-in status, and
+global flags. It does not contain quest definitions or rewards; those remain
+in the project's Resources. Cleared encounters are stored in
+`GameState.cleared_encounters`, not as a second flag list.
 
-Call `QuestManager.reset_progress()` to clear runtime state and delete the
-current save. Tests use that helper so leftover flags do not leak between runs.
+Call `SaveManager.reset_save()` to clear runtime state and delete the current
+save. Tests use that helper so leftover progress does not leak between runs.
 
 ## Example: Clear the Forest
 
@@ -95,9 +98,9 @@ lists the three encounters. Each marked encounter records
 encounter in place and does not advance the objective.
 
 The three encounters are `forest_edge`, `creek_path`, and `old_grove`. Winning
-one sets `encounter.<id>.cleared`, which keeps that marker gone if the map is
-loaded again. After the third victory, ending dialogue plays and the quest
-turns in.
+one records that encounter in `GameState.cleared_encounters`, which keeps that
+marker gone after a save and reload. After the third victory, ending dialogue
+plays and the quest turns in.
 
 Quick Test (`scenes/debug/combat_test_room.tscn`) uses the same map for
 battlefield placement and skips this quest flow.
@@ -112,9 +115,10 @@ To play it:
    available.
 4. Repeat until all three encounters are won. Ending dialogue plays once, then
    control returns.
-5. Click **Save** in the top-right to keep quest progress and dialogue flags.
-   In the editor, that writes `res://saves/quests.json`. Without a save, the
-   next launch starts fresh and plays the opening again.
+5. Click **Save** in the top-right to keep map, position, party, quest
+   progress, and dialogue flags. In the editor, that writes
+   `res://saves/game.json`. Without a save, the next launch starts fresh and
+   plays the opening again.
 
 ## Check the system
 

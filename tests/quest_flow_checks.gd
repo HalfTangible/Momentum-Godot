@@ -9,10 +9,11 @@ func _run_checks() -> void:
 	var game_state := root.get_node("GameState")
 	var quest_manager := root.get_node("QuestManager")
 	var dialogue_manager := root.get_node("DialogueManager")
+	root.get_node("SaveManager").reset_save()
 	quest_manager.reset_progress()
 	game_state.combat_test_mode = false
 	game_state.pending_world_battle = false
-	game_state.defeated_encounters.clear()
+	game_state.reset_runtime_progress()
 	game_state.has_battle_result = false
 	game_state.reset_party_to_hero()
 
@@ -81,15 +82,22 @@ func _run_checks() -> void:
 	save_button.pressed.emit()
 	await process_frame
 	var save_feedback: Label = world.find_child("SaveFeedback", true, false)
-	if not _expect(quest_manager.has_save_file()
+	if not _expect(root.get_node("SaveManager").has_save_file()
 			and save_feedback != null and save_feedback.visible
 			and save_feedback.text == "Game saved",
 			"Clicking Save should write the save and show Game saved."):
 		return
-	if not _expect(quest_manager.save_path == quest_manager.default_save_path()
-			and quest_manager.save_path == "res://saves/quests.json"
-			and FileAccess.file_exists("res://saves/quests.json"),
-			"Editor and debug play should write the visible res://saves/quests.json file."):
+	if not _expect(root.get_node("SaveManager").save_path == "res://saves/game.json"
+			and FileAccess.file_exists("res://saves/game.json"),
+			"Editor and debug play should write the visible res://saves/game.json file."):
+		return
+	var saved: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://saves/game.json"))
+	if not _expect(saved is Dictionary and int(saved.get("version", 0)) == 2
+			and str(saved.get("map_path", "")).ends_with("world.tscn")
+			and saved.get("player_position", {}) is Dictionary
+			and saved.get("party", []) is Array
+			and saved.get("cleared_encounters", []) is Array,
+			"The save should include version, map, position, party, and cleared encounters."):
 		return
 
 	if not await _fight(world, game_state, "forest_edge", false):
@@ -97,7 +105,7 @@ func _run_checks() -> void:
 	if not _expect(_encounter_present(world, "forest_edge"),
 			"Losing a battle should leave the encounter on the map."):
 		return
-	if not _expect(not game_state.defeated_encounters.has("forest_edge")
+	if not _expect(not game_state.is_encounter_cleared("forest_edge")
 			and quest_manager.get_objective_progress(&"clear_the_forest", &"defeat_forest_encounters") == 0,
 			"A lost battle should not advance the forest quest."):
 		return
@@ -194,10 +202,11 @@ func _run_checks() -> void:
 			"Quick Test should not show the overworld Save button."):
 		return
 
+	root.get_node("SaveManager").reset_save()
 	quest_manager.reset_progress()
 	game_state.combat_test_mode = false
 	game_state.pending_world_battle = false
-	game_state.defeated_encounters.clear()
+	game_state.reset_runtime_progress()
 	print("Quest flow checks passed.")
 	quit()
 

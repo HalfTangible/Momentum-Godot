@@ -11,6 +11,8 @@ var active_encounter_id := ""
 var return_position := Vector2.ZERO
 var has_return_position := false
 var defeated_encounters: Array[String] = []
+var cleared_encounters: Array[String] = []
+var party_health: Array[int] = []
 var last_battle_won := false
 var has_battle_result := false
 var combat_test_mode := false
@@ -24,6 +26,10 @@ var active_battle: Node = null
 var encounter_position := Vector2.ZERO
 var current_map_path := WORLD_SCENE
 var overworld_host: Node = null
+
+
+func _ready() -> void:
+	_sync_party_health()
 
 
 func begin_battle(enemy_name: String, encounter_id: String, player_position: Vector2) -> void:
@@ -106,8 +112,8 @@ func finish_battle(won: bool) -> void:
 func complete_overworld_battle(won: bool) -> void:
 	last_battle_won = won
 	has_battle_result = true
-	if won and not active_encounter_id.is_empty() and not defeated_encounters.has(active_encounter_id):
-		defeated_encounters.append(active_encounter_id)
+	if won and not active_encounter_id.is_empty():
+		mark_encounter_cleared(active_encounter_id)
 	active_encounter_id = ""
 	active_battle = null
 	pending_world_battle = false
@@ -210,6 +216,7 @@ func set_party(paths: Array) -> void:
 	if cleaned.is_empty():
 		cleaned = [DEFAULT_PARTY_PATH]
 	party_sheet_paths = cleaned
+	_sync_party_health()
 
 
 func add_party_member(path: String) -> bool:
@@ -217,6 +224,7 @@ func add_party_member(path: String) -> bool:
 	if sheet_path.is_empty() or party_sheet_paths.size() >= MAX_PARTY_SIZE:
 		return false
 	party_sheet_paths.append(sheet_path)
+	_sync_party_health()
 	return true
 
 
@@ -226,6 +234,7 @@ func remove_party_member(index: int) -> bool:
 	if index < 0 or index >= party_sheet_paths.size():
 		return false
 	party_sheet_paths.remove_at(index)
+	_sync_party_health()
 	return true
 
 
@@ -244,6 +253,76 @@ func swap_party_members(first_index: int, second_index: int) -> bool:
 
 func reset_party_to_hero() -> void:
 	party_sheet_paths = [DEFAULT_PARTY_PATH]
+	_sync_party_health()
+
+
+func mark_encounter_cleared(encounter_id: String) -> void:
+	var cleaned := encounter_id.strip_edges()
+	if cleaned.is_empty():
+		return
+	if not cleared_encounters.has(cleaned):
+		cleared_encounters.append(cleaned)
+	if not defeated_encounters.has(cleaned):
+		defeated_encounters.append(cleaned)
+
+
+func is_encounter_cleared(encounter_id: String) -> bool:
+	return cleared_encounters.has(encounter_id) or defeated_encounters.has(encounter_id)
+
+
+func reset_runtime_progress() -> void:
+	cleared_encounters.clear()
+	defeated_encounters.clear()
+	has_return_position = false
+	return_position = Vector2.ZERO
+	reset_party_to_hero()
+
+
+func export_party_save_data() -> Array[Dictionary]:
+	_sync_party_health()
+	var party: Array[Dictionary] = []
+	for index in range(party_sheet_paths.size()):
+		party.append({
+			"sheet_path": party_sheet_paths[index],
+			"health": party_health[index],
+		})
+	return party
+
+
+func import_save_data(parsed: Dictionary) -> bool:
+	var saved_party: Variant = parsed.get("party", [])
+	var saved_cleared: Variant = parsed.get("cleared_encounters", [])
+	if not saved_party is Array or not saved_cleared is Array:
+		return false
+	var paths: Array[String] = []
+	var healths: Array[int] = []
+	for entry in saved_party:
+		if not entry is Dictionary:
+			return false
+		var sheet_path := str(entry.get("sheet_path", "")).strip_edges()
+		if sheet_path.is_empty():
+			return false
+		paths.append(sheet_path)
+		healths.append(maxi(0, int(entry.get("health", 0))))
+	if paths.is_empty():
+		reset_party_to_hero()
+	else:
+		set_party(paths)
+		party_health = healths
+		_sync_party_health()
+	cleared_encounters.clear()
+	defeated_encounters.clear()
+	for encounter_id in saved_cleared:
+		mark_encounter_cleared(str(encounter_id))
+	return true
+
+
+func _sync_party_health() -> void:
+	while party_health.size() < party_sheet_paths.size():
+		var sheet: CharacterSheet = load(party_sheet_paths[party_health.size()]) as CharacterSheet
+		party_health.append(sheet.max_health if sheet != null else 100)
+	while party_health.size() > party_sheet_paths.size():
+		party_health.remove_at(party_health.size() - 1)
 
 
 func get_party_runtime_combatants() -> Array[Dictionary]:

@@ -7,29 +7,15 @@ signal quest_turned_in(quest_id: StringName, reward: Dictionary)
 signal flag_changed(flag_id: StringName, value: bool)
 
 const CATALOG: QuestCatalog = preload("res://data/quests/quest_catalog.tres")
-const EDITOR_SAVE_PATH := "res://saves/quests.json"
-const RELEASE_SAVE_PATH := "user://quests.json"
-const SAVE_VERSION := 1
 
-var save_path := ""
 var _definitions: Dictionary = {}
 var _quest_states: Dictionary = {}
 var _flags: Dictionary = {}
 
 
 func _ready() -> void:
-	if save_path.is_empty():
-		save_path = default_save_path()
-	_ensure_save_directory()
 	for definition in CATALOG.quests:
 		call("register_quest", definition)
-	load_progress()
-
-
-func default_save_path() -> String:
-	if OS.has_feature("editor") or OS.has_feature("debug"):
-		return EDITOR_SAVE_PATH
-	return RELEASE_SAVE_PATH
 
 
 func register_quest(definition: QuestDefinition) -> bool:
@@ -262,38 +248,37 @@ func turn_in_quest(quest_id: StringName) -> bool:
 
 
 func save_progress() -> bool:
-	return _save_progress()
+	return SaveManager.save_game()
 
 
 func has_save_file() -> bool:
-	return FileAccess.file_exists(save_path)
+	return SaveManager.has_save_file()
 
 
 func reset_progress() -> void:
 	_flags.clear()
 	_quest_states.clear()
-	if FileAccess.file_exists(save_path):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
 
 
-func load_progress() -> bool:
-	if not FileAccess.file_exists(save_path):
-		return true
-	var file := FileAccess.open(save_path, FileAccess.READ)
-	if file == null:
-		push_error("Could not open quest save for reading: %s" % FileAccess.get_open_error())
-		return false
-	var parsed: Variant = JSON.parse_string(file.get_as_text())
-	if not parsed is Dictionary:
-		push_error("Quest save is not a valid JSON object: %s" % save_path)
-		return false
-	if int(parsed.get("version", -1)) != SAVE_VERSION:
-		push_error("Unsupported quest save version in %s." % save_path)
-		return false
+func export_save_data() -> Dictionary:
+	var serialized_states: Dictionary = {}
+	for quest_key in _quest_states:
+		var state: Dictionary = _quest_states[quest_key]
+		serialized_states[quest_key] = {
+			"active": bool(state["active"]),
+			"turned_in": bool(state["turned_in"]),
+			"progress": state["progress"].duplicate(true),
+		}
+	return {
+		"flags": _flags.duplicate(true),
+		"quests": serialized_states,
+	}
+
+
+func import_save_data(parsed: Dictionary) -> bool:
 	var saved_flags: Variant = parsed.get("flags", {})
 	var saved_quests: Variant = parsed.get("quests", {})
 	if not saved_flags is Dictionary or not saved_quests is Dictionary:
-		push_error("Quest save has invalid flags or quests data: %s" % save_path)
 		return false
 	_flags.clear()
 	for flag_key in saved_flags:
@@ -306,7 +291,6 @@ func load_progress() -> bool:
 		var saved_state: Dictionary = saved_quests[quest_key]
 		var saved_progress: Variant = saved_state.get("progress", {})
 		if not saved_progress is Dictionary:
-			push_error("Invalid objective progress for quest %s." % key)
 			return false
 		var state := _new_state()
 		state["active"] = bool(saved_state.get("active", false))
@@ -320,46 +304,8 @@ func load_progress() -> bool:
 	return true
 
 
-func _ensure_save_directory() -> bool:
-	var directory := save_path.get_base_dir()
-	if directory.is_empty():
-		return true
-	var absolute_directory := ProjectSettings.globalize_path(directory)
-	if DirAccess.dir_exists_absolute(absolute_directory):
-		return true
-	var error := DirAccess.make_dir_recursive_absolute(absolute_directory)
-	if error != OK:
-		push_error("Could not create quest save directory: %s" % error_string(error))
-		return false
-	return true
-
-
-func _save_progress() -> bool:
-	if not _ensure_save_directory():
-		return false
-	var file := FileAccess.open(save_path, FileAccess.WRITE)
-	if file == null:
-		push_error("Could not open quest save for writing: %s" % FileAccess.get_open_error())
-		return false
-	var serialized_states: Dictionary = {}
-	for quest_key in _quest_states:
-		var state: Dictionary = _quest_states[quest_key]
-		serialized_states[quest_key] = {
-			"active": bool(state["active"]),
-			"turned_in": bool(state["turned_in"]),
-			"progress": state["progress"].duplicate(true),
-		}
-	file.store_string(JSON.stringify({
-		"version": SAVE_VERSION,
-		"flags": _flags.duplicate(true),
-		"quests": serialized_states,
-	}, "\t"))
-	file.flush()
-	var write_error := file.get_error()
-	if write_error != OK:
-		push_error("Could not write quest save: %s" % error_string(write_error))
-		return false
-	return true
+func load_progress() -> bool:
+	return SaveManager.load_game()
 
 
 func _state_for(quest_id: String) -> Dictionary:

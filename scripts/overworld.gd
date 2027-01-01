@@ -160,9 +160,7 @@ func _ensure_map_quest_started() -> void:
 func _record_encounter_victory(encounter_id: String) -> void:
 	if GameState.combat_test_mode or encounter_id.is_empty():
 		return
-	var cleared_flag := _encounter_cleared_flag(encounter_id)
-	if not QuestManager.get_flag(cleared_flag):
-		QuestManager.set_flag(cleared_flag)
+	GameState.mark_encounter_cleared(encounter_id)
 	var event_id := _victory_event_for(encounter_id)
 	if not str(event_id).is_empty():
 		QuestManager.record_event(event_id)
@@ -237,9 +235,8 @@ func _restore_cleared_encounters() -> void:
 		var encounter_id := str(marker.encounter_id)
 		if encounter_id.is_empty():
 			continue
-		if QuestManager.get_flag(_encounter_cleared_flag(encounter_id)) \
-				and not GameState.defeated_encounters.has(encounter_id):
-			GameState.defeated_encounters.append(encounter_id)
+		if GameState.is_encounter_cleared(encounter_id):
+			GameState.mark_encounter_cleared(encounter_id)
 
 
 func _bind_encounter_markers() -> void:
@@ -260,8 +257,7 @@ func _encounter_markers() -> Array[EncounterMarker]:
 
 
 func _encounter_is_cleared(encounter_id: String) -> bool:
-	return GameState.defeated_encounters.has(encounter_id) \
-		or QuestManager.get_flag(_encounter_cleared_flag(encounter_id))
+	return GameState.is_encounter_cleared(encounter_id)
 
 
 func _on_encounter_body_entered(body: Node2D, encounter_id: String, enemy_names: Array[String]) -> void:
@@ -349,6 +345,7 @@ func _create_hud() -> void:
 	canvas.add_child(_quest_tracker)
 	_refresh_quest_tracker()
 	_create_save_controls(canvas)
+	_show_load_error_if_needed()
 	_show_battle_result_if_needed()
 
 
@@ -377,10 +374,12 @@ func _create_save_controls(canvas: CanvasLayer) -> void:
 func _on_save_pressed() -> void:
 	if GameState.combat_test_mode or battle_active:
 		return
-	if QuestManager.save_progress():
+	if SaveManager.save_game():
 		_show_save_feedback("Game saved")
 	else:
 		_show_save_feedback("Save failed")
+		if not SaveManager.last_save_error.is_empty():
+			push_error(SaveManager.last_save_error)
 
 
 func _show_save_feedback(message: String) -> void:
@@ -393,6 +392,12 @@ func _show_save_feedback(message: String) -> void:
 	await get_tree().create_timer(1.6).timeout
 	if token == _save_feedback_token and _save_feedback != null and is_instance_valid(_save_feedback):
 		_save_feedback.visible = false
+
+
+func _show_load_error_if_needed() -> void:
+	if _hud_canvas == null or SaveManager.last_load_error.is_empty():
+		return
+	_add_status_message(_hud_canvas, "Could not load save: %s" % SaveManager.last_load_error)
 
 
 func _show_battle_result_if_needed() -> void:

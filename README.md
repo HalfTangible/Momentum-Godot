@@ -34,9 +34,11 @@ the current scene. Forest story, quest, and encounter IDs live on
   Ending dialogue plays once after the last victory. **Continue**, **Enter**,
   or **Space** advances dialogue. At **Are you ready to go?**, choose **Yes**
   or **No** with the mouse, arrow keys, or **1** / **2**. Click **Save** in the
-  top-right to write quest progress. Editor and debug runs save to
-  `res://saves/quests.json`; release exports use `user://quests.json`. Without a
-  save, the next launch starts fresh and plays the opening dialogue again.
+  top-right to write the game. Editor and debug runs save to
+  `res://saves/game.json`; release exports use `user://game.json`. The save
+  keeps the map, player position, party, quests, and cleared encounters.
+  Without a save, the next launch starts fresh and plays the opening dialogue
+  again. A bad save shows an error on the overworld instead of failing silently.
 
 ## Ported gameplay
 

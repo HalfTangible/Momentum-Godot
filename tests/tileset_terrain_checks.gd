@@ -193,6 +193,7 @@ func _check_terrain_paint(tile_set: TileSet) -> bool:
 
 
 func _check_world_scene() -> bool:
+	root.get_node("SaveManager").reset_save()
 	var world: Node = load("res://scenes/world.tscn").instantiate()
 	root.add_child(world)
 	await process_frame

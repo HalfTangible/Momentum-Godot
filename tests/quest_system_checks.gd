@@ -9,29 +9,24 @@ func _initialize() -> void:
 
 
 func _run_checks() -> void:
-	var manager_script: Script = load("res://scripts/quest_manager.gd")
-	var path_probe = manager_script.new()
-	if not _expect(path_probe.default_save_path() == "res://saves/quests.json",
-			"Editor and debug runs should save quests under res://saves/quests.json."):
-		path_probe.free()
+	if not _expect(SavePaths.default_save_path() == "res://saves/game.json",
+			"Editor and debug runs should save under res://saves/game.json."):
 		return
-	path_probe.free()
+	var save_manager := root.get_node("SaveManager")
+	var original_path: String = save_manager.save_path
 	var save_path := "user://quest_system_checks.json"
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
-	var manager = manager_script.new()
-	manager.save_path = save_path
-	root.add_child(manager)
-	await process_frame
-	if not _expect(manager.save_path == save_path,
-			"A custom save path should stay in place after the manager starts."):
-		return
+	save_manager.save_path = save_path
+	save_manager.reset_save()
 
+	var manager := root.get_node("QuestManager")
+	manager.reset_progress()
 	if not _expect(manager.set_flags({"story.first_choice": true, "story.second_choice": false})
 			and manager.get_flag(&"story.first_choice")
 			and not manager.get_flag(&"story.second_choice"),
 			"Multiple dialogue/story flags should update together in memory."):
 		return
-	if not _expect(not manager.has_save_file(),
+	if not _expect(not save_manager.has_save_file(),
 			"Flag changes should stay in memory until the player saves."):
 		return
 
@@ -79,51 +74,56 @@ func _run_checks() -> void:
 			and not manager.turn_in_quest(&"test_rescue"),
 			"A quest should only be turned in once."):
 		return
-	if not _expect(not manager.has_save_file(),
+	if not _expect(not save_manager.has_save_file(),
 			"Quest progress should not write a save file until save_progress is called."):
 		return
-	if not _expect(manager.save_progress() and manager.has_save_file(),
-			"save_progress should write the current quest state to disk."):
+	if not _expect(save_manager.save_game() and save_manager.has_save_file(),
+			"Saving should write the current game state to disk."):
 		return
-	var editor_save_manager = manager_script.new()
-	root.add_child(editor_save_manager)
-	await process_frame
-	if not _expect(editor_save_manager.save_path == "res://saves/quests.json",
-			"The default manager should use the editor/debug save path."):
-		return
-	if not _expect(editor_save_manager.save_progress()
-			and FileAccess.file_exists("res://saves/quests.json")
-			and DirAccess.dir_exists_absolute(ProjectSettings.globalize_path("res://saves")),
-			"Saving in an editor/debug run should create res://saves/quests.json."):
-		return
-	editor_save_manager.reset_progress()
-	editor_save_manager.free()
 
-	var loaded_manager = manager_script.new()
-	loaded_manager.save_path = manager.save_path
-	loaded_manager.register_quest(quest)
-	root.add_child(loaded_manager)
-	await process_frame
-	if not _expect(loaded_manager.get_flag(&"map.forest.exited")
-			and loaded_manager.get_objective_progress(&"test_rescue", &"rescue_puppies") == 3
-			and loaded_manager.is_quest_turned_in(&"test_rescue"),
+	var editor_path := SavePaths.default_save_path()
+	if not _expect(editor_path == "res://saves/game.json",
+			"The default save path should stay in SavePaths."):
+		return
+	save_manager.save_path = editor_path
+	if not _expect(save_manager.save_game()
+			and FileAccess.file_exists("res://saves/game.json")
+			and DirAccess.dir_exists_absolute(ProjectSettings.globalize_path("res://saves")),
+			"Saving in an editor/debug run should create res://saves/game.json."):
+		return
+	save_manager.save_path = save_path
+	if not _expect(save_manager.save_game(), "The custom save path should write again."):
+		return
+
+	manager.reset_progress()
+	root.get_node("GameState").reset_runtime_progress()
+	if not _expect(save_manager.load_game()
+			and manager.get_flag(&"map.forest.exited")
+			and manager.get_objective_progress(&"test_rescue", &"rescue_puppies") == 3
+			and manager.is_quest_turned_in(&"test_rescue"),
 			"Flags, progress, and turn-in state should persist after an explicit save."):
 		return
-	if not _expect(loaded_manager.get_quest_definition(&"test_rescue").reward["coins"] == 25,
+	if not _expect(manager.get_quest_definition(&"test_rescue").reward["coins"] == 25,
 			"Rewards should come from the quest definition, not the save data."):
 		return
 
-	var catalog_manager := root.get_node("QuestManager")
-	var forest_quest: QuestDefinition = catalog_manager.get_quest_definition(&"clear_the_forest")
+	var broken := FileAccess.open(save_path, FileAccess.WRITE)
+	broken.store_string("{not-json")
+	broken.close()
+	if not _expect(not save_manager.load_game() and not save_manager.last_load_error.is_empty(),
+			"A corrupt save should surface a load error instead of failing silently."):
+		return
+
+	var forest_quest: QuestDefinition = manager.get_quest_definition(&"clear_the_forest")
 	if not _expect(forest_quest != null and forest_quest.objectives.size() == 1
 			and forest_quest.objectives[0].event_id == &"defeat.forest_encounter"
 			and forest_quest.objectives[0].target_count == 3,
 			"The catalog should include the forest encounter quest."):
 		return
 
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(manager.save_path))
-	manager.free()
-	loaded_manager.free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
+	save_manager.save_path = original_path
+	save_manager.reset_save()
 	print("Quest system checks passed.")
 	quit()
 

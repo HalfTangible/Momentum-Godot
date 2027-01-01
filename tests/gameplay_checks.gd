@@ -1096,18 +1096,19 @@ func _run_battlefield_presentation_checks() -> bool:
 	var game_state := root.get_node("GameState")
 	game_state.combat_test_mode = false
 	game_state.pending_world_battle = false
+	if current_scene != null:
+		current_scene.queue_free()
+		await process_frame
+	var quest_manager := root.get_node("QuestManager")
+	root.get_node("SaveManager").reset_save()
+	quest_manager.reset_progress()
+	game_state.reset_runtime_progress()
 	game_state.set_party([
 		"res://data/characters/hero.tres",
 		"res://data/characters/vanguard.tres",
 		"res://data/characters/mage.tres",
 		"res://data/characters/scout.tres",
 	])
-	if current_scene != null:
-		current_scene.queue_free()
-		await process_frame
-	var quest_manager := root.get_node("QuestManager")
-	quest_manager.reset_progress()
-	game_state.defeated_encounters.clear()
 	game_state.has_battle_result = false
 	var world: Node = load("res://scenes/world.tscn").instantiate()
 	root.add_child(world)
