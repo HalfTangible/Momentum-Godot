@@ -193,3 +193,11 @@ Verify the shared Winlu TileSet terrains, peering bits, and map scenes with:
 ```text
 godot --headless --path . --script res://tests/tileset_terrain_checks.gd
 ```
+
+Verify that walking into a marked encounter starts a battle with:
+
+```text
+godot --headless --path . --script res://tests/encounter_walk_checks.gd
+```
+
+GitHub Actions runs the same suites on push and pull request.

@@ -1,7 +1,7 @@
 [gd_scene load_steps=3 format=4 uid="uid://icgvkur8b3s"]
 
 [ext_resource type="Script" uid="uid://cxgerhlml0s0g" path="res://scripts/world.gd" id="1_rwgxs"]
-[ext_resource type="TileSet" uid="uid://bfjq1w6o3chmd" path="res://assets/tiles/winlu/winlu_exterior.tres" id="2_4wyf3"]
+[ext_resource type="TileSet" path="res://assets/tiles/winlu/winlu_exterior.tres" id="2_4wyf3"]
 
 [node name="World" type="Node2D"]
 y_sort_enabled = true

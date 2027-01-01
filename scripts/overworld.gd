@@ -268,7 +268,7 @@ func _on_encounter_body_entered(body: Node2D, encounter_id: String, enemy_names:
 	if encounter_id.is_empty() or _encounter_is_cleared(encounter_id):
 		return
 	GameState.encounter_position = _encounter_marker_position(encounter_id, body.global_position)
-	GameState.begin_party_battle(enemy_names, encounter_id, body.global_position)
+	GameState.call_deferred("begin_party_battle", enemy_names, encounter_id, body.global_position)
 
 
 func _encounter_marker_position(encounter_id: String, fallback: Vector2) -> Vector2:
