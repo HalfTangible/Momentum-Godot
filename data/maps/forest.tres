@@ -1,0 +1,42 @@
+[gd_resource type="Resource" script_class="MapDefinition" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/map_definition.gd" id="1_map"]
+[ext_resource type="Script" path="res://scripts/map_encounter.gd" id="2_enc"]
+
+[sub_resource type="Resource" id="Encounter_forest_edge"]
+script = ExtResource("2_enc")
+encounter_id = "forest_edge"
+cell = Vector2i(9, 11)
+marker_tint = Color(1, 0.78, 0.54, 1)
+enemy_names = PackedStringArray()
+victory_event_id = &"defeat.forest_encounter"
+
+[sub_resource type="Resource" id="Encounter_creek_path"]
+script = ExtResource("2_enc")
+encounter_id = "creek_path"
+cell = Vector2i(30, 11)
+marker_tint = Color(0.76, 0.9, 0.55, 1)
+enemy_names = PackedStringArray()
+victory_event_id = &"defeat.forest_encounter"
+
+[sub_resource type="Resource" id="Encounter_old_grove"]
+script = ExtResource("2_enc")
+encounter_id = "old_grove"
+cell = Vector2i(28, 18)
+marker_tint = Color(0.9, 0.72, 0.72, 1)
+enemy_names = PackedStringArray()
+victory_event_id = &"defeat.forest_encounter"
+
+[resource]
+script = ExtResource("1_map")
+map_id = &"forest"
+spawn_cell = Vector2i(6, 11)
+start_quest_on_enter = &"clear_the_forest"
+start_dialogue_id = &"forest_quest_start"
+start_dialogue_seen_flag = &"dialogue.forest_quest.start_seen"
+end_dialogue_id = &"forest_quest_end"
+end_dialogue_seen_flag = &"dialogue.forest_quest.end_seen"
+end_dialogue_quest_id = &"clear_the_forest"
+tracker_quest_id = &"clear_the_forest"
+tracker_objective_id = &"defeat_forest_encounters"
+encounters = Array[ExtResource("2_enc")]([SubResource("Encounter_forest_edge"), SubResource("Encounter_creek_path"), SubResource("Encounter_old_grove")])

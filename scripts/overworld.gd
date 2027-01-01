@@ -11,6 +11,7 @@ const Battlefield := preload("res://scripts/battlefield.gd")
 const ENCOUNTER_MARKER_SCRIPT := preload("res://scripts/encounter_marker.gd")
 
 @export var spawn_cell := Vector2i(6, 11)
+@export var map_definition: MapDefinition
 
 var battle_active := false
 var active_battle: Node
@@ -116,34 +117,117 @@ func add_encounter_marker(
 
 
 func _prepare_map() -> void:
-	pass
+	if map_definition != null:
+		spawn_cell = map_definition.spawn_cell
 
 
 func _setup_map_encounters() -> void:
-	pass
+	if map_definition == null:
+		return
+	for encounter in map_definition.encounters:
+		if encounter == null or encounter.encounter_id.is_empty():
+			continue
+		add_encounter_marker(
+			encounter.encounter_id,
+			_tile_center(encounter.cell),
+			encounter.marker_tint,
+			encounter.enemy_names
+		)
 
 
 func _begin_map_story() -> void:
-	pass
+	if _story_blocked() or map_definition == null:
+		return
+	_ensure_map_quest_started()
+	_refresh_quest_tracker()
+	if not str(map_definition.start_dialogue_id).is_empty() \
+			and (str(map_definition.start_dialogue_seen_flag).is_empty() \
+			or not QuestManager.get_flag(map_definition.start_dialogue_seen_flag)):
+		DialogueManager.start_dialogue(map_definition.start_dialogue_id)
+		return
+	_try_play_ending_dialogue()
 
 
-func _record_encounter_victory(_encounter_id: String) -> void:
-	pass
+func _ensure_map_quest_started() -> void:
+	if map_definition == null or str(map_definition.start_quest_on_enter).is_empty():
+		return
+	var quest_id := map_definition.start_quest_on_enter
+	if QuestManager.is_quest_turned_in(quest_id) or QuestManager.is_quest_active(quest_id):
+		return
+	QuestManager.start_quest(quest_id)
+
+
+func _record_encounter_victory(encounter_id: String) -> void:
+	if GameState.combat_test_mode or encounter_id.is_empty():
+		return
+	var cleared_flag := _encounter_cleared_flag(encounter_id)
+	if not QuestManager.get_flag(cleared_flag):
+		QuestManager.set_flag(cleared_flag)
+	var event_id := _victory_event_for(encounter_id)
+	if not str(event_id).is_empty():
+		QuestManager.record_event(event_id)
+
+
+func _victory_event_for(encounter_id: String) -> StringName:
+	if map_definition == null:
+		return &""
+	for encounter in map_definition.encounters:
+		if encounter != null and encounter.encounter_id == encounter_id:
+			return encounter.victory_event_id
+	return &""
 
 
 func _try_play_ending_dialogue() -> void:
-	pass
+	if _story_blocked() or DialogueManager.is_dialogue_active():
+		return
+	if not _should_play_ending_dialogue():
+		return
+	DialogueManager.start_dialogue(map_definition.end_dialogue_id)
 
 
 func _should_play_ending_dialogue() -> bool:
-	return false
+	if map_definition == null or str(map_definition.end_dialogue_id).is_empty():
+		return false
+	if not str(map_definition.end_dialogue_seen_flag).is_empty() \
+			and QuestManager.get_flag(map_definition.end_dialogue_seen_flag):
+		return false
+	if str(map_definition.end_dialogue_quest_id).is_empty():
+		return true
+	return QuestManager.is_quest_complete(map_definition.end_dialogue_quest_id)
+
+
+func _story_blocked() -> bool:
+	return GameState.combat_test_mode or GameState.pending_world_battle \
+		or battle_active or DialogueManager.is_dialogue_active()
 
 
 func _refresh_quest_tracker() -> void:
 	if _quest_tracker == null or not is_instance_valid(_quest_tracker):
 		return
-	_quest_tracker.text = ""
-	_quest_tracker.visible = false
+	if GameState.combat_test_mode or map_definition == null \
+			or str(map_definition.tracker_quest_id).is_empty():
+		_quest_tracker.text = ""
+		_quest_tracker.visible = false
+		return
+	var quest_id := map_definition.tracker_quest_id
+	var definition := QuestManager.get_quest_definition(quest_id)
+	if definition == null:
+		_quest_tracker.visible = false
+		return
+	_quest_tracker.visible = true
+	if QuestManager.is_quest_turned_in(quest_id):
+		_quest_tracker.text = "%s — complete" % definition.title
+		return
+	var objective_id := map_definition.tracker_objective_id
+	var progress := 0
+	var target := 1
+	if not str(objective_id).is_empty():
+		progress = QuestManager.get_objective_progress(quest_id, objective_id)
+		for objective in definition.objectives:
+			if objective.objective_id == objective_id:
+				target = objective.target_count
+				break
+	_quest_tracker.text = "%s  %d/%d encounters" % [definition.title, progress, target]
 
 
 func _restore_cleared_encounters() -> void:
@@ -358,7 +442,17 @@ func _on_dialogue_started(_tree_id: StringName) -> void:
 	_set_player_movement_enabled(false)
 
 
-func _on_dialogue_finished(_tree_id: StringName) -> void:
+func _on_dialogue_finished(tree_id: StringName) -> void:
+	if map_definition != null:
+		if tree_id == map_definition.start_dialogue_id \
+				and not str(map_definition.start_dialogue_seen_flag).is_empty():
+			QuestManager.set_flag(map_definition.start_dialogue_seen_flag)
+		elif tree_id == map_definition.end_dialogue_id:
+			if not str(map_definition.end_dialogue_seen_flag).is_empty():
+				QuestManager.set_flag(map_definition.end_dialogue_seen_flag)
+			if not str(map_definition.end_dialogue_quest_id).is_empty() \
+					and QuestManager.can_turn_in(map_definition.end_dialogue_quest_id):
+				QuestManager.turn_in_quest(map_definition.end_dialogue_quest_id)
 	_refresh_quest_tracker()
 	if not battle_active:
 		_set_player_movement_enabled(true)

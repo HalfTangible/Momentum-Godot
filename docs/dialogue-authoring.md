@@ -51,7 +51,7 @@ idle sprite as a portrait.
 ## Example: forest quest dialogue
 
 `data/dialogue/forest_quest_start.tres` plays once when `scenes/world.tscn`
-loads. It keeps the original first line, then asks **Are you ready to go?**
+loads, as named by `data/maps/forest.tres`. It keeps the original first line, then asks **Are you ready to go?**
 with **Yes** and **No**. **Yes** continues to **Good! Time to kick some hide.**
 **No** continues to **Well, okay, have fun dying**. Both branches then show
 **Fight three battles to prove yourself.** `data/dialogue/forest_quest_end.tres`

@@ -59,7 +59,7 @@ Use **Overhead** for roofs so they draw above the player. Roof tiles do not add 
 
 - Press **F6** with the map scene open, or set it as the main scene in Project Settings.
 - `scripts/map_runtime.gd` uses the shared overworld host: player, camera, bounds, HUD, Save, and on-map battles.
-- Add an `EncounterMarker` child to start a fight when the player walks in. Set `encounter_id`, optional `enemy_names`, and `marker_tint`.
+- Assign a `MapDefinition` resource for spawn, quests, dialogue, and encounters. You can also add an `EncounterMarker` child. Set `encounter_id`, optional `enemy_names`, and `marker_tint`.
 - Move with **WASD** or the arrow keys.
 
 `scenes/world.tscn` is the existing playable overworld. It uses the same TileSet and the same host. Hand-painted tiles in that scene are left alone at runtime.

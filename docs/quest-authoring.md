@@ -89,9 +89,10 @@ current save. Tests use that helper so leftover flags do not leak between runs.
 ## Example: Clear the Forest
 
 `data/quests/clear_the_forest.tres` is the playable example on
-`scenes/world.tscn`. The map starts the quest on load. Each marked encounter
-records `defeat.forest_encounter` only after a victory. A lost battle leaves
-that encounter in place and does not advance the objective.
+`scenes/world.tscn`. `data/maps/forest.tres` starts that quest on load and
+lists the three encounters. Each marked encounter records
+`defeat.forest_encounter` only after a victory. A lost battle leaves that
+encounter in place and does not advance the objective.
 
 The three encounters are `forest_edge`, `creek_path`, and `old_grove`. Winning
 one sets `encounter.<id>.cleared`, which keeps that marker gone if the map is

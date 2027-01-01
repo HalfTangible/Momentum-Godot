@@ -11,7 +11,8 @@ with the engine executable. The project starts on the Winlu exterior overworld. 
 the editor from `scenes/maps/map_template.tscn`; see `docs/map-painting.md`.
 Every playable map uses `scripts/overworld.gd` so encounters and battles stay on
 that map. `GameState` talks to the registered overworld host instead of probing
-the current scene.
+the current scene. Forest story, quest, and encounter IDs live on
+`data/maps/forest.tres`.
 
 - Move with **WASD** or the **arrow keys**.
 - Walk into a marked forest encounter to start a battle on the same map.
