@@ -20,7 +20,7 @@ func _run_checks() -> void:
 	await process_frame
 	await _finish_dialogue()
 	var player: CharacterBody2D = world.get_node("Player")
-	game_state.begin_battle("Goblin", "forest_edge", player.global_position)
+	game_state.begin_battle("goblin", "forest_edge", player.global_position)
 	await process_frame
 	await process_frame
 	await process_frame
@@ -173,7 +173,7 @@ func _run_checks() -> void:
 		await process_frame
 	player = world.get_node("Player")
 	game_state.encounter_position = Vector2.ZERO
-	game_state.begin_party_battle(["Goblin", "Wolf", "Slime", "Assassin"], "forest_edge", player.global_position)
+	game_state.begin_party_battle(["goblin", "wolf", "slime", "assassin"], "forest_edge", player.global_position)
 	await process_frame
 	await process_frame
 	await process_frame

@@ -8,39 +8,43 @@ func _initialize() -> void:
 func _run_checks() -> void:
 	var battle_script: Script = load("res://scripts/battle.gd")
 	var battle = battle_script.new()
-	battle.player = _combatant("Hero", 10)
-	battle.enemy = _combatant("Goblin", 10)
+	battle.allies = [_combatant("Hero", 10)]
+	battle.enemies = [_combatant("Goblin", 10)]
+	battle.allies[0]["side"] = "player"
+	battle.allies[0]["slot"] = 0
+	battle.enemies[0]["side"] = "enemy"
+	battle.enemies[0]["slot"] = 0
 
 	var basic_attack: AbilityDefinition = load("res://data/abilities/basic_attack.tres")
-	battle._execute_ability(battle.player, battle.enemy, basic_attack)
-	if not _expect(battle.enemy["health"] == 91, "Equal stats should not overwhelm."):
+	battle._execute_ability(battle.allies[0], battle.enemies[0], basic_attack)
+	if not _expect(battle.enemies[0]["health"] == 91, "Equal stats should not overwhelm."):
 		return
-	if not _expect(battle.player["momentum"] == 7, "An immediate ability pays its cost once."):
+	if not _expect(battle.allies[0]["momentum"] == 7, "An immediate ability pays its cost once."):
 		return
 
 	var combo: AbilityDefinition = load("res://data/abilities/combo.tres")
-	battle.player["momentum"] = 26
-	battle.enemy["momentum"] = 20
-	battle.enemy["health"] = 100
-	battle._execute_ability(battle.player, battle.enemy, combo)
-	if not _expect(battle.enemy["health"] == 85, "Each combo hit should check its own Overwhelm."):
+	battle.allies[0]["momentum"] = 26
+	battle.enemies[0]["momentum"] = 20
+	battle.enemies[0]["health"] = 100
+	battle._execute_ability(battle.allies[0], battle.enemies[0], combo)
+	if not _expect(battle.enemies[0]["health"] == 85, "Each combo hit should check its own Overwhelm."):
 		return
-	if not _expect(battle.player["momentum"] == 20, "Combo should pay Momentum for all three hits."):
-		return
-
-	battle.player["momentum"] = 26
-	battle.enemy["momentum"] = 20
-	battle.enemy["health"] = 100
-	battle.enemy["wards"] = 1
-	battle._execute_ability(battle.player, battle.enemy, combo)
-	if not _expect(battle.enemy["health"] == 94, "A ward blocks one combo hit, not the whole ability."):
-		return
-	if not _expect(battle.enemy["wards"] == 0, "The ward should break on the first hit."):
-		return
-	if not _expect(battle.player["momentum"] == 18, "A warded hit still costs Momentum and drains 2 more from the attacker."):
+	if not _expect(battle.allies[0]["momentum"] == 20, "Combo should pay Momentum for all three hits."):
 		return
 
-	var defender: Dictionary = _combatant("Defender", 4)
+	battle.allies[0]["momentum"] = 26
+	battle.enemies[0]["momentum"] = 20
+	battle.enemies[0]["health"] = 100
+	battle.enemies[0]["wards"] = 1
+	battle._execute_ability(battle.allies[0], battle.enemies[0], combo)
+	if not _expect(battle.enemies[0]["health"] == 94, "A ward blocks one combo hit, not the whole ability."):
+		return
+	if not _expect(battle.enemies[0]["wards"] == 0, "The ward should break on the first hit."):
+		return
+	if not _expect(battle.allies[0]["momentum"] == 18, "A warded hit still costs Momentum and drains 2 more from the attacker."):
+		return
+
+	var defender := _combatant("Defender", 4)
 	defender["shield"] = 4
 	defender["round_grit_bonus"] = 2
 	battle._apply_damage(defender, 10)
@@ -50,21 +54,21 @@ func _run_checks() -> void:
 		return
 
 	var firebolt: AbilityDefinition = load("res://data/abilities/firebolt.tres")
-	battle.player["momentum"] = 20
-	battle.enemy["momentum"] = 10
-	battle.enemy["health"] = 100
-	battle._cast_spell(battle.player, true, firebolt)
-	if not _expect(battle.player["momentum"] == 17, "Spell cost is paid when it is cast."):
+	battle.allies[0]["momentum"] = 20
+	battle.enemies[0]["momentum"] = 10
+	battle.enemies[0]["health"] = 100
+	battle._cast_spell(battle.allies[0], true, firebolt)
+	if not _expect(battle.allies[0]["momentum"] == 17, "Spell cost is paid when it is cast."):
 		return
-	if not _expect(battle.player["pending_spells"].size() == 1, "A cast spell should be queued."):
+	if not _expect(battle.allies[0]["pending_spells"].size() == 1, "A cast spell should be queued."):
 		return
-	battle.player["momentum"] = 5
-	battle._resolve_pending_spell(battle.player)
-	if not _expect(battle.enemy["health"] == 80, "A delayed spell uses cast-time Momentum for Overwhelm."):
+	battle.allies[0]["momentum"] = 5
+	battle._resolve_pending_spell(battle.allies[0])
+	if not _expect(battle.enemies[0]["health"] == 80, "A delayed spell uses cast-time Momentum for Overwhelm."):
 		return
-	if not _expect(battle.player["momentum"] == 5, "Resolving a spell should not charge its cost again."):
+	if not _expect(battle.allies[0]["momentum"] == 5, "Resolving a spell should not charge its cost again."):
 		return
-	if not _expect(battle.player["pending_spells"].is_empty(), "A resolved spell should leave the queue."):
+	if not _expect(battle.allies[0]["pending_spells"].is_empty(), "A resolved spell should leave the queue."):
 		return
 
 	var clamped_sheet := CharacterSheet.new()
@@ -88,22 +92,22 @@ func _run_checks() -> void:
 			"A setup that omits Motive should keep the selected sheet's Motive."):
 		return
 
-	battle.player["motive"] = 0
-	battle.player["momentum"] = 0
-	battle.enemy["motive"] = 10
-	battle.enemy["momentum"] = 6
+	battle.allies[0]["motive"] = 0
+	battle.allies[0]["momentum"] = 0
+	battle.enemies[0]["motive"] = 10
+	battle.enemies[0]["momentum"] = 6
 	battle._finish_action()
-	if not _expect(battle.player["motive"] == 1 and battle.player["momentum"] == 1,
+	if not _expect(battle.allies[0]["motive"] == 1 and battle.allies[0]["momentum"] == 1,
 			"A fighter should recover at least 1 Momentum on refresh because Motive cannot be less than 1."):
 		return
-	if not _expect(battle.enemy["momentum"] == 16,
+	if not _expect(battle.enemies[0]["momentum"] == 16,
 			"Round refresh should add each fighter's clamped Motive once both sides can recover."):
 		return
-	if not _expect(battle._refresh_round_if_needed(battle.player, battle.enemy) == false,
+	if not _expect(battle._refresh_round_if_needed(battle.allies[0], battle.enemies[0]) == false,
 			"A refresh should not report a new round when both fighters already have Momentum."):
 		return
-	battle.player["motive"] = 10
-	battle.enemy["motive"] = 10
+	battle.allies[0]["motive"] = 10
+	battle.enemies[0]["motive"] = 10
 
 	var hero_sheet: CharacterSheet = load("res://data/characters/hero.tres")
 	var goblin_sheet: CharacterSheet = load("res://data/characters/goblin.tres")
@@ -192,19 +196,19 @@ func _run_party_and_multi_combat_checks(battle, game_state) -> bool:
 		_slot_combatant("Slime", 7, "enemy", 2),
 		_slot_combatant("Assassin", 16, "enemy", 3),
 	]
-	var first_actor: Dictionary = battle.select_next_actor(battle.allies, battle.enemies)
+	var first_actor: Variant = battle.select_next_actor(battle.allies, battle.enemies)
 	if not _expect(str(first_actor["name"]) == "Scout",
 			"The highest Momentum fighter should act first."):
 		return false
 	battle.allies[3]["momentum"] = 18
 	battle.enemies[1]["momentum"] = 18
-	var tied_actor: Dictionary = battle.select_next_actor(battle.allies, battle.enemies)
+	var tied_actor: Variant = battle.select_next_actor(battle.allies, battle.enemies)
 	if not _expect(str(tied_actor["name"]) == "Scout",
 			"Player side should win Momentum ties."):
 		return false
 	battle.allies[0]["momentum"] = 20
 	battle.allies[3]["momentum"] = 20
-	var slot_actor: Dictionary = battle.select_next_actor(battle.allies, battle.enemies)
+	var slot_actor: Variant = battle.select_next_actor(battle.allies, battle.enemies)
 	if not _expect(str(slot_actor["name"]) == "Hero",
 			"Tied fighters on the same side should use deterministic slot order."):
 		return false
@@ -252,7 +256,7 @@ func _run_party_and_multi_combat_checks(battle, game_state) -> bool:
 	battle.active_side = "player"
 	battle.active_slot = 0
 	battle.player_turn = true
-	var shield_target: Dictionary = battle._target_for_ability(battle.allies[0], shield)
+	var shield_target: Variant = battle._target_for_ability(battle.allies[0], shield)
 	if not _expect(str(shield_target["name"]) == "Mage",
 			"Defensive skills should be able to target a selected ally."):
 		return false
@@ -601,8 +605,8 @@ func _run_pass_checks(battle) -> bool:
 	if not _expect(_log_contains(battle, "Hero passes (Mom 24 -> 11)"),
 			"The battle log should record a pass and the Momentum change."):
 		return false
-	var next_after_pass: Dictionary = battle.select_next_actor(battle.allies, battle.enemies)
-	if not _expect(str(next_after_pass.get("name", "")) == "Assassin",
+	var next_after_pass: Variant = battle.select_next_actor(battle.allies, battle.enemies)
+	if not _expect(str(next_after_pass.get_value("name", "")) == "Assassin",
 			"After a pass, the next highest living fighter should act."):
 		return false
 
@@ -805,8 +809,8 @@ func _run_defense_rework_checks(battle) -> bool:
 	battle.allies[1]["wards"] = 0
 	battle.allies[1]["round_grit_bonus"] = 0
 	battle._execute_ability(battle.allies[1], battle.allies[2], cover)
-	if not _expect(str(battle.allies[2].get("covered_by_side", "")) == "player"
-			and int(battle.allies[2].get("covered_by_slot", -1)) == 1,
+	if not _expect(str(battle.allies[2].get_value("covered_by_side", "")) == "player"
+			and int(battle.allies[2].get_value("covered_by_slot", -1)) == 1,
 			"Cover should mark the chosen ally as covered by the Vanguard."):
 		return false
 	if not _expect(int(battle.allies[1]["momentum"]) == 5,
@@ -822,14 +826,14 @@ func _run_defense_rework_checks(battle) -> bool:
 	if not _expect(int(battle.allies[2]["health"]) == 75 and int(battle.allies[1]["health"]) == 131,
 			"Cover should redirect the next single-target attack from the ally to the Vanguard."):
 		return false
-	if not _expect(str(battle.allies[2].get("covered_by_side", "")).is_empty(),
+	if not _expect(str(battle.allies[2].get_value("covered_by_side", "")).is_empty(),
 			"Cover should expire after it redirects an attack."):
 		return false
 
 	battle.allies[1]["momentum"] = 8
 	battle._execute_ability(battle.allies[1], battle.allies[2], cover)
 	battle._expire_covers_for_actor(battle.allies[1])
-	if not _expect(str(battle.allies[2].get("covered_by_side", "")).is_empty(),
+	if not _expect(str(battle.allies[2].get_value("covered_by_side", "")).is_empty(),
 			"Cover should expire at the start of the covering fighter's next turn."):
 		return false
 
@@ -856,7 +860,7 @@ func _run_defense_rework_checks(battle) -> bool:
 	battle.allies[0]["shield"] = 0
 	battle.selected_ally_slot = 0
 	battle.active_slot = 2
-	var mage_shield_target: Dictionary = battle._target_for_ability(battle.allies[2], arcane_shield)
+	var mage_shield_target: Variant = battle._target_for_ability(battle.allies[2], arcane_shield)
 	if not _expect(str(mage_shield_target["name"]) == "Hero",
 			"Arcane Shield should be able to target a selected ally."):
 		return false
@@ -908,8 +912,8 @@ func _run_defense_rework_checks(battle) -> bool:
 	if not _expect(save_ability == ward,
 			"Enemy AI should Ward a targeted ally when a delayed spell is pending."):
 		return false
-	var save_target: Dictionary = battle._target_for_ability(battle.enemies[1], ward)
-	if not _expect(str(save_target.get("name", "")) == "Goblin",
+	var save_target: Variant = battle._target_for_ability(battle.enemies[1], ward)
+	if not _expect(str(save_target.get_value("name", "")) == "Goblin",
 			"Enemy AI should aim that Ward at the threatened ally."):
 		return false
 	battle.allies[2]["pending_spells"] = []
@@ -1123,7 +1127,7 @@ func _run_battlefield_presentation_checks() -> bool:
 	if not _expect(player.is_physics_processing() and player.movement_enabled,
 			"Overworld movement should be active before an encounter."):
 		return false
-	game_state.begin_party_battle(["Goblin", "Wolf", "Slime", "Assassin"], "forest_edge", start_position)
+	game_state.begin_party_battle(["goblin", "wolf", "slime", "assassin"], "forest_edge", start_position)
 	await process_frame
 	await process_frame
 	await process_frame
@@ -1299,26 +1303,26 @@ func _expect(condition: bool, message: String) -> bool:
 	return true
 
 
-func _combatant(character_name: String, current_momentum: int) -> Dictionary:
-	return {
-		"name": character_name,
-		"health": 100,
-		"max_health": 100,
-		"momentum": current_momentum,
-		"motive": 10,
-		"means": 10,
-		"skill": 3,
-		"shield": 0,
-		"wards": 0,
-		"grit": 3,
-		"round_grit_bonus": 0,
-		"abilities": [],
-		"pending_spells": [],
-	}
+func _combatant(character_name: String, current_momentum: int) -> Combatant:
+	var combatant := Combatant.new()
+	combatant.name = character_name
+	combatant.character_id = character_name.to_lower()
+	combatant.health = 100
+	combatant.max_health = 100
+	combatant.momentum = current_momentum
+	combatant.motive = 10
+	combatant.skill = 3
+	combatant.shield = 0
+	combatant.wards = 0
+	combatant.grit = 3
+	combatant.round_grit_bonus = 0
+	combatant.abilities = []
+	combatant.pending_spells = []
+	return combatant
 
 
-func _slot_combatant(character_name: String, current_momentum: int, side_name: String, slot: int) -> Dictionary:
+func _slot_combatant(character_name: String, current_momentum: int, side_name: String, slot: int) -> Combatant:
 	var combatant := _combatant(character_name, current_momentum)
-	combatant["side"] = side_name
-	combatant["slot"] = slot
+	combatant.side = side_name
+	combatant.slot = slot
 	return combatant

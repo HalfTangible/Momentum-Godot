@@ -335,7 +335,7 @@ func _rebuild_commands() -> void:
 	back_button.name = "BackButton"
 	back_button.pressed.connect(_close_command_group)
 	command_row.add_child(back_button)
-	var actor := _active_combatant()
+	var actor: Variant = _active_combatant()
 	for ability in abilities_in_command_group(actor, command_group):
 		var button := _make_button(
 			ability.ability_name + "\n" + str(ability.momentum_cost) + " Mom",
@@ -377,7 +377,7 @@ func _spawn_battlers() -> void:
 		enemy_battlers.append(_make_battler(enemies[index], false, index, cell))
 
 
-func _make_battler(combatant: Dictionary, is_player: bool, slot: int, cell: Vector2i) -> Node2D:
+func _make_battler(combatant: Variant, is_player: bool, slot: int, cell: Vector2i) -> Node2D:
 	var battler: Node2D = BATTLER_SCRIPT.new()
 	host_world.add_child(battler)
 	battler.position = Battlefield.tile_center(cell)
@@ -389,7 +389,7 @@ func _make_battler(combatant: Dictionary, is_player: bool, slot: int, cell: Vect
 	return battler
 
 
-func _refresh_battler(combatant: Dictionary, battler: Node2D, is_player: bool) -> void:
+func _refresh_battler(combatant: Variant, battler: Node2D, is_player: bool) -> void:
 	if battler == null:
 		return
 	_normalize_combatant_ward(combatant)
@@ -398,15 +398,15 @@ func _refresh_battler(combatant: Dictionary, battler: Node2D, is_player: bool) -
 	combatant["_targeted_marker"] = _targeted_marker_text(combatant) if _is_living(combatant) else ""
 	var coverer_name := ""
 	if _is_covered(combatant):
-		coverer_name = str(_coverer_of(combatant).get("name", "ally"))
-	var is_active := _is_living(combatant) and str(combatant.get("side", "")) == active_side \
-		and int(combatant.get("slot", -1)) == active_slot
+		coverer_name = str(_coverer_of(combatant).get_value("name", "ally"))
+	var is_active := _is_living(combatant) and str(combatant.get_value("side", "")) == active_side \
+		and int(combatant.get_value("slot", -1)) == active_slot
 	var is_targeted := false
 	if _is_living(combatant):
 		if targeting_ally:
-			is_targeted = is_player and int(combatant.get("slot", -1)) == selected_ally_slot
+			is_targeted = is_player and int(combatant.get_value("slot", -1)) == selected_ally_slot
 		else:
-			is_targeted = (not is_player) and int(combatant.get("slot", -1)) == selected_enemy_slot
+			is_targeted = (not is_player) and int(combatant.get_value("slot", -1)) == selected_enemy_slot
 	battler.refresh(combatant, is_active, is_targeted, show_debug_stats, coverer_name)
 
 
@@ -418,9 +418,9 @@ func _refresh_turn_strip() -> void:
 		child.free()
 	for combatant in turn_order_snapshot():
 		var entry := Label.new()
-		entry.text = "%s %d" % [str(combatant.get("name", "?")), int(combatant.get("momentum", 0))]
+		entry.text = "%s %d" % [str(combatant.get_value("name", "?")), int(combatant.get_value("momentum", 0))]
 		entry.add_theme_font_size_override("font_size", 8)
-		var is_enemy := str(combatant.get("side", "")) == "enemy"
+		var is_enemy := str(combatant.get_value("side", "")) == "enemy"
 		entry.add_theme_color_override(
 			"font_color",
 			Color(1.0, 0.72, 0.66) if is_enemy else Color(0.78, 0.9, 1.0)
@@ -475,7 +475,7 @@ func _set_preview_text(text: String) -> void:
 
 
 func _spawn_floating_damage(
-	target: Dictionary,
+	target: Variant,
 	popup_text: String,
 	overwhelming: bool,
 	hit_index: int,
@@ -529,7 +529,7 @@ func _spawn_floating_damage(
 	tween.chain().tween_callback(label.queue_free)
 
 
-func _hit_feedback_anchor(target: Dictionary) -> Vector2:
+func _hit_feedback_anchor(target: Variant) -> Vector2:
 	var battler := _battler_for(str(target.get("side", "")), int(target.get("slot", 0)))
 	if battler == null or hit_feedback_layer == null:
 		return Vector2(240, 80)

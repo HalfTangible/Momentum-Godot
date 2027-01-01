@@ -239,7 +239,7 @@ func _finish_dialogue(dialogue_manager: Node) -> bool:
 
 func _fight(world: Node, game_state: Node, encounter_id: String, won: bool) -> bool:
 	var player: CharacterBody2D = world.get_node("Player")
-	game_state.begin_battle("Goblin", encounter_id, player.global_position)
+	game_state.begin_battle("goblin", encounter_id, player.global_position)
 	await process_frame
 	await process_frame
 	await process_frame
@@ -260,7 +260,11 @@ func _encounter_present(world: Node, encounter_id: String) -> bool:
 
 
 func _quick_test_setup(fighter_name: String) -> Dictionary:
+	var character_id := fighter_name.to_lower()
 	return {
+		"character_id": character_id,
+		"preset": character_id,
+		"sheet_path": "res://data/characters/%s.tres" % character_id,
 		"name": fighter_name,
 		"max_health": 100,
 		"health": 100,

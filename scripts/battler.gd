@@ -38,7 +38,7 @@ var bounce_time := 0.0
 var overhead_root: Control
 
 
-func setup(combatant: Dictionary, is_player: bool, slot_index: int) -> void:
+func setup(combatant: Variant, is_player: bool, slot_index: int) -> void:
 	side_name = "player" if is_player else "enemy"
 	slot = slot_index
 	name = ("AllyBattler%d" if is_player else "EnemyBattler%d") % slot_index
@@ -77,19 +77,19 @@ func sync_overhead_to_screen(canvas_xform: Transform2D) -> void:
 
 
 func refresh(
-	combatant: Dictionary,
+	combatant: Variant,
 	is_active: bool,
 	is_targeted: bool,
 	debug_stats: bool,
 	coverer_name: String
 ) -> void:
 	show_debug_stats = debug_stats
-	var living := int(combatant.get("health", 0)) > 0
-	name_label.text = str(combatant.get("name", "Fighter"))
-	hp_bar.max_value = maxi(1, int(combatant.get("max_health", 1)))
-	hp_bar.value = maxi(0, int(combatant.get("health", 0)))
+	var living := int(combatant.get_value("health", 0)) > 0
+	name_label.text = str(combatant.get_value("name", "Fighter"))
+	hp_bar.max_value = maxi(1, int(combatant.get_value("max_health", 1)))
+	hp_bar.value = maxi(0, int(combatant.get_value("health", 0)))
 	_update_hp_fill_color()
-	hp_label.text = "%d/%d" % [int(combatant.get("health", 0)), int(combatant.get("max_health", 0))]
+	hp_label.text = "%d/%d" % [int(combatant.get_value("health", 0)), int(combatant.get_value("max_health", 0))]
 	stat_label.visible = debug_stats and living
 	stat_label.text = _stat_text(combatant)
 	_update_status(combatant, living, coverer_name)
@@ -297,10 +297,10 @@ func _apply_side_look(is_player: bool, slot_index: int) -> void:
 		sprite.modulate = base_modulate
 
 
-func _update_status(combatant: Dictionary, living: bool, coverer_name: String) -> void:
-	var shield := int(combatant.get("shield", 0))
-	var grit := int(combatant.get("round_grit_bonus", 0))
-	var wards := 1 if int(combatant.get("wards", 0)) > 0 else 0
+func _update_status(combatant: Variant, living: bool, coverer_name: String) -> void:
+	var shield := int(combatant.get_value("shield", 0))
+	var grit := int(combatant.get_value("round_grit_bonus", 0))
+	var wards := 1 if int(combatant.get_value("wards", 0)) > 0 else 0
 	_set_badge(shield_badge, "shield", shield, living and shield > 0, "Sh %d" % shield)
 	_set_badge(grit_badge, "grit", grit, living and grit > 0, "Gr+%d" % grit)
 	_set_badge(ward_badge, "ward", wards, living and wards > 0, "Ward")
@@ -311,8 +311,8 @@ func _update_status(combatant: Dictionary, living: bool, coverer_name: String) -
 		var cover_value := cover_badge.get_node_or_null("Value") as Label
 		if cover_value != null:
 			cover_value.text = "Covered by %s" % coverer_name
-	var cast_text := str(combatant.get("_cast_marker", ""))
-	var targeted_text := str(combatant.get("_targeted_marker", ""))
+	var cast_text := str(combatant.get_value("_cast_marker", ""))
+	var targeted_text := str(combatant.get_value("_targeted_marker", ""))
 	cast_label.text = cast_text
 	cast_label.visible = living and not cast_text.is_empty()
 	targeted_label.text = targeted_text
@@ -384,17 +384,17 @@ func _update_hp_fill_color() -> void:
 		hp_fill.visible = ratio > 0.0
 
 
-func _stat_text(combatant: Dictionary) -> String:
-	var grit := int(combatant.get("grit", 0))
-	var bonus := int(combatant.get("round_grit_bonus", 0))
+func _stat_text(combatant: Variant) -> String:
+	var grit := int(combatant.get_value("grit", 0))
+	var bonus := int(combatant.get_value("round_grit_bonus", 0))
 	var grit_text := "Gr%d" % grit
 	if bonus > 0:
 		grit_text += "+%d" % bonus
 	return "Mom%d Sk%d %s Mot%d" % [
-		int(combatant.get("momentum", 0)),
-		int(combatant.get("skill", 0)),
+		int(combatant.get_value("momentum", 0)),
+		int(combatant.get_value("skill", 0)),
 		grit_text,
-		int(combatant.get("motive", 1)),
+		int(combatant.get_value("motive", 1)),
 	]
 
 

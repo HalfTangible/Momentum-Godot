@@ -5,8 +5,8 @@ const COMBAT_TEST_SCENE := "res://scenes/debug/combat_test_room.tscn"
 const MAX_PARTY_SIZE := 4
 const DEFAULT_PARTY_PATH := "res://data/characters/hero.tres"
 
-var current_enemy_name := "Goblin"
-var current_enemy_names: Array[String] = ["Goblin"]
+var current_enemy_name := "goblin"
+var current_enemy_names: Array[String] = ["goblin"]
 var active_encounter_id := ""
 var return_position := Vector2.ZERO
 var has_return_position := false
@@ -143,7 +143,7 @@ func has_combat_test_setup() -> bool:
 		and not combat_test_enemy_setups.is_empty()
 
 
-func apply_combatant_setup(combatant: Dictionary, setup: Dictionary) -> Dictionary:
+func apply_combatant_setup(combatant: Combatant, setup: Dictionary) -> Combatant:
 	if setup.is_empty():
 		return combatant
 	if setup.has("name"):
@@ -161,18 +161,18 @@ func apply_combatant_setup(combatant: Dictionary, setup: Dictionary) -> Dictiona
 	if setup.has("grit"):
 		combatant["grit"] = clamp_grit(int(setup["grit"]))
 	else:
-		combatant["grit"] = clamp_grit(int(combatant.get("grit", 0)))
+		combatant["grit"] = clamp_grit(int(combatant.get_value("grit", 0)))
 	if setup.has("motive"):
 		combatant["motive"] = clamp_motive(int(setup["motive"]))
 	else:
-		combatant["motive"] = clamp_motive(int(combatant.get("motive", 1)))
+		combatant["motive"] = clamp_motive(int(combatant.get_value("motive", 1)))
 	if setup.has("shield"):
 		combatant["shield"] = int(setup["shield"])
 	if setup.has("wards"):
 		combatant["wards"] = clamp_ward(setup["wards"])
 	else:
-		combatant["wards"] = clamp_ward(combatant.get("wards", 0))
-	combatant["motive"] = clamp_motive(int(combatant.get("motive", 1)))
+		combatant["wards"] = clamp_ward(combatant.get_value("wards", 0))
+	combatant["motive"] = clamp_motive(int(combatant.get_value("motive", 1)))
 	return combatant
 
 
@@ -325,8 +325,8 @@ func _sync_party_health() -> void:
 		party_health.remove_at(party_health.size() - 1)
 
 
-func get_party_runtime_combatants() -> Array[Dictionary]:
-	var combatants: Array[Dictionary] = []
+func get_party_runtime_combatants() -> Array:
+	var combatants: Array = []
 	for path in party_sheet_paths:
 		var sheet: CharacterSheet = load(path) as CharacterSheet
 		if sheet == null:
@@ -374,5 +374,5 @@ func _normalize_enemy_names(enemy_names: Array) -> Array[String]:
 		if names.size() >= MAX_PARTY_SIZE:
 			break
 	if names.is_empty():
-		names.append("Goblin")
+		names.append("goblin")
 	return names

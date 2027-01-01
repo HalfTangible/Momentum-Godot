@@ -77,17 +77,17 @@ func _run_checks() -> void:
 	if not _expect(not root.get_node("DialogueManager").is_dialogue_active(),
 			"Quick Test should not start overworld quest dialogue."):
 		return
-	if not _expect(int(battle.player["health"]) == 77 and int(battle.player["max_health"]) == 88,
+	if not _expect(int(battle.allies[0]["health"]) == 77 and int(battle.allies[0]["max_health"]) == 88,
 			"A test fight should use the custom player Health values."):
 		return
-	if not _expect(int(battle.player["momentum"]) == 18 and int(battle.player["skill"]) == 4
-			and int(battle.player["grit"]) == 6
-			and int(battle.player["motive"]) == 6 and int(battle.player["shield"]) == 5
-			and int(battle.player["wards"]) == 1,
+	if not _expect(int(battle.allies[0]["momentum"]) == 18 and int(battle.allies[0]["skill"]) == 4
+			and int(battle.allies[0]["grit"]) == 6
+			and int(battle.allies[0]["motive"]) == 6 and int(battle.allies[0]["shield"]) == 5
+			and int(battle.allies[0]["wards"]) == 1,
 			"A test fight should use the custom player Momentum, Skill, Grit, Motive, Shield, and Ward."):
 		return
-	if not _expect(int(battle.enemy["health"]) == 60 and int(battle.enemy["momentum"]) == 21
-			and battle.enemy["name"] == "Assassin",
+	if not _expect(int(battle.enemies[0]["health"]) == 60 and int(battle.enemies[0]["momentum"]) == 21
+			and battle.enemies[0]["name"] == "Assassin",
 			"A test fight should use the custom enemy starting values."):
 		return
 
@@ -97,9 +97,9 @@ func _run_checks() -> void:
 	await process_frame
 	await process_frame
 	battle = _current_battle()
-	if not _expect(int(battle.player["health"]) == 77 and int(battle.player["momentum"]) == 18
-			and int(battle.enemy["momentum"]) == 21 and int(battle.player["wards"]) == 1
-			and int(battle.player["grit"]) == 6,
+	if not _expect(int(battle.allies[0]["health"]) == 77 and int(battle.allies[0]["momentum"]) == 18
+			and int(battle.enemies[0]["momentum"]) == 21 and int(battle.allies[0]["wards"]) == 1
+			and int(battle.allies[0]["grit"]) == 6,
 			"Rematch should restore the same custom starting values, including Grit."):
 		return
 	if not _expect(int(game_state.combat_test_player_setup["shield"]) == int(rematch_setup["shield"]),
@@ -139,23 +139,23 @@ func _run_checks() -> void:
 			"The restored Quick Test values should still launch a fight."):
 		return
 
-	battle.player["momentum"] = 20
-	battle.player["skill"] = 3
-	battle.player["motive"] = 10
-	battle.enemy["momentum"] = 10
-	battle.enemy["skill"] = 3
-	battle.enemy["motive"] = 10
-	battle.enemy["health"] = 100
-	battle.enemy["max_health"] = 100
-	battle.enemy["shield"] = 0
-	battle.enemy["wards"] = 0
-	battle.enemy["grit"] = 3
-	battle.enemy["round_grit_bonus"] = 0
-	battle.player["health"] = 100
-	battle.player["shield"] = 0
-	battle.player["wards"] = 0
-	battle.player["grit"] = 3
-	battle.player["round_grit_bonus"] = 0
+	battle.allies[0]["momentum"] = 20
+	battle.allies[0]["skill"] = 3
+	battle.allies[0]["motive"] = 10
+	battle.enemies[0]["momentum"] = 10
+	battle.enemies[0]["skill"] = 3
+	battle.enemies[0]["motive"] = 10
+	battle.enemies[0]["health"] = 100
+	battle.enemies[0]["max_health"] = 100
+	battle.enemies[0]["shield"] = 0
+	battle.enemies[0]["wards"] = 0
+	battle.enemies[0]["grit"] = 3
+	battle.enemies[0]["round_grit_bonus"] = 0
+	battle.allies[0]["health"] = 100
+	battle.allies[0]["shield"] = 0
+	battle.allies[0]["wards"] = 0
+	battle.allies[0]["grit"] = 3
+	battle.allies[0]["round_grit_bonus"] = 0
 	var heavy: AbilityDefinition = load("res://data/abilities/heavy_attack.tres")
 	var heavy_preview: Dictionary = battle.preview_player_ability(heavy)
 	if not _expect(int(heavy_preview["overwhelming_hits"]) == 1,
@@ -174,9 +174,9 @@ func _run_checks() -> void:
 			"Overwhelm previews should clearly mark doubled damage."):
 		return
 
-	battle.player["momentum"] = 10
-	battle.enemy["momentum"] = 10
-	battle.enemy["health"] = 100
+	battle.allies[0]["momentum"] = 10
+	battle.enemies[0]["momentum"] = 10
+	battle.enemies[0]["health"] = 100
 	var basic: AbilityDefinition = load("res://data/abilities/basic_attack.tres")
 	var basic_preview: Dictionary = battle.preview_player_ability(basic)
 	if not _expect(int(basic_preview["overwhelming_hits"]) == 0 and int(basic_preview["damage_total"]) == 9,
@@ -186,17 +186,17 @@ func _run_checks() -> void:
 			"Preview should report Enemy acts when the player falls behind on Momentum."):
 		return
 
-	battle.player["momentum"] = 3
-	battle.enemy["momentum"] = 4
+	battle.allies[0]["momentum"] = 3
+	battle.enemies[0]["momentum"] = 4
 	var round_preview: Dictionary = battle.preview_player_ability(basic)
 	if not _expect(str(round_preview["next_action"]) == "New Round (+Motive)",
 			"Preview should report a new round when the action spends the last Momentum."):
 		return
 
-	battle.player["momentum"] = 26
-	battle.enemy["momentum"] = 20
-	battle.enemy["health"] = 100
-	battle.enemy["wards"] = 1
+	battle.allies[0]["momentum"] = 26
+	battle.enemies[0]["momentum"] = 20
+	battle.enemies[0]["health"] = 100
+	battle.enemies[0]["wards"] = 1
 	var combo: AbilityDefinition = load("res://data/abilities/combo.tres")
 	var combo_preview: Dictionary = battle.preview_player_ability(combo)
 	if not _expect(int(combo_preview["warded_hits"]) == 1,
@@ -209,10 +209,10 @@ func _run_checks() -> void:
 			"Combo preview should spend Momentum for every hit and drain 2 more when a Ward blocks."):
 		return
 
-	battle.player["momentum"] = 20
-	battle.enemy["momentum"] = 10
-	battle.enemy["health"] = 100
-	battle.enemy["wards"] = 0
+	battle.allies[0]["momentum"] = 20
+	battle.enemies[0]["momentum"] = 10
+	battle.enemies[0]["health"] = 100
+	battle.enemies[0]["wards"] = 0
 	var firebolt: AbilityDefinition = load("res://data/abilities/firebolt.tres")
 	var firebolt_preview: Dictionary = battle.preview_player_ability(firebolt)
 	if not _expect(bool(firebolt_preview["cast_only"]) and int(firebolt_preview["damage_total"]) == 20,
@@ -229,16 +229,16 @@ func _run_checks() -> void:
 			"Firebolt preview should describe cast-time Overwhelm Momentum, not a 20-point spend."):
 		return
 
-	battle.player["momentum"] = 3
-	battle.player["motive"] = 10
-	battle.player["skill"] = 3
-	battle.enemy["momentum"] = 0
-	battle.enemy["motive"] = 10
-	battle.enemy["skill"] = 3
-	battle.enemy["health"] = 100
-	battle.enemy["round_grit_bonus"] = 2
-	battle.enemy["wards"] = 0
-	battle.enemy["shield"] = 0
+	battle.allies[0]["momentum"] = 3
+	battle.allies[0]["motive"] = 10
+	battle.allies[0]["skill"] = 3
+	battle.enemies[0]["momentum"] = 0
+	battle.enemies[0]["motive"] = 10
+	battle.enemies[0]["skill"] = 3
+	battle.enemies[0]["health"] = 100
+	battle.enemies[0]["round_grit_bonus"] = 2
+	battle.enemies[0]["wards"] = 0
+	battle.enemies[0]["shield"] = 0
 	var refresh_preview: Dictionary = battle.preview_player_ability(firebolt)
 	if not _expect(int(refresh_preview["damage_total"]) == 10 and int(refresh_preview["overwhelming_hits"]) == 0,
 			"Firebolt preview should use refreshed enemy Momentum and cleared Grit when the cast starts a new round."):
@@ -247,15 +247,15 @@ func _run_checks() -> void:
 			"After a cast refresh, Firebolt should still preview the pending spell resolve when the player keeps the turn."):
 		return
 
-	battle.player["momentum"] = 20
-	battle.player["skill"] = 3
-	battle.enemy["momentum"] = 10
-	battle.enemy["skill"] = 3
-	battle.enemy["health"] = 10
-	battle.enemy["wards"] = 0
-	battle.enemy["shield"] = 0
-	battle.enemy["grit"] = 3
-	battle.enemy["round_grit_bonus"] = 0
+	battle.allies[0]["momentum"] = 20
+	battle.allies[0]["skill"] = 3
+	battle.enemies[0]["momentum"] = 10
+	battle.enemies[0]["skill"] = 3
+	battle.enemies[0]["health"] = 10
+	battle.enemies[0]["wards"] = 0
+	battle.enemies[0]["shield"] = 0
+	battle.enemies[0]["grit"] = 3
+	battle.enemies[0]["round_grit_bonus"] = 0
 	var lethal_cast_preview: Dictionary = battle.preview_player_ability(firebolt)
 	if not _expect(int(lethal_cast_preview["damage_total"]) == 20,
 			"A lethal Firebolt preview should still report resolve damage."):
@@ -263,7 +263,7 @@ func _run_checks() -> void:
 	if not _expect(str(lethal_cast_preview["next_action"]) == "Spell resolves",
 			"A delayed spell preview should not report Victory before the spell actually resolves."):
 		return
-	if not _expect(int(battle.enemy["health"]) == 10,
+	if not _expect(int(battle.enemies[0]["health"]) == 10,
 			"Previewing a delayed spell should leave the live target's Health unchanged."):
 		return
 
@@ -284,7 +284,7 @@ func _run_checks() -> void:
 	await process_frame
 	await process_frame
 	battle = _current_battle()
-	if not _expect(int(battle.player["motive"]) == 1,
+	if not _expect(int(battle.allies[0]["motive"]) == 1,
 			"Combat setup should clamp a negative Motive override to 1."):
 		return
 	var partial_player := {
@@ -297,33 +297,33 @@ func _run_checks() -> void:
 	await process_frame
 	await process_frame
 	battle = _current_battle()
-	if not _expect(int(battle.player["motive"]) == 4,
+	if not _expect(int(battle.allies[0]["motive"]) == 4,
 			"A partial Quick Test setup should keep the Assassin sheet Motive."):
 		return
 	if not _expect(int(game_state.combat_test_player_setup.get("motive", 4)) == 4
 			and not game_state.combat_test_player_setup.has("motive"),
 			"A partial setup should not store a substituted Motive of 1."):
 		return
-	battle.player["motive"] = 0
-	battle.player["momentum"] = 0
-	battle.enemy["motive"] = 10
-	battle.enemy["momentum"] = 8
+	battle.allies[0]["motive"] = 0
+	battle.allies[0]["momentum"] = 0
+	battle.enemies[0]["motive"] = 10
+	battle.enemies[0]["momentum"] = 8
 	battle._finish_action()
-	if not _expect(int(battle.player["motive"]) == 1 and int(battle.player["momentum"]) == 1,
+	if not _expect(int(battle.allies[0]["motive"]) == 1 and int(battle.allies[0]["momentum"]) == 1,
 			"A fighter should recover at least 1 Momentum on refresh because Motive cannot be less than 1."):
 		return
-	battle.player["motive"] = 10
+	battle.allies[0]["motive"] = 10
 
 	if not _expect(battle.find_child("HitFeedback", true, false) != null,
 			"Battle should create a HitFeedback layer for floating damage numbers."):
 		return
 	battle.hit_feedback_events.clear()
-	battle.player["momentum"] = 10
-	battle.enemy["momentum"] = 10
-	battle.enemy["health"] = 100
-	battle.enemy["wards"] = 0
-	battle.enemy["shield"] = 0
-	battle._execute_ability(battle.player, battle.enemy, basic)
+	battle.allies[0]["momentum"] = 10
+	battle.enemies[0]["momentum"] = 10
+	battle.enemies[0]["health"] = 100
+	battle.enemies[0]["wards"] = 0
+	battle.enemies[0]["shield"] = 0
+	battle._execute_ability(battle.allies[0], battle.enemies[0], basic)
 	await process_frame
 	var regular_numbers := _damage_numbers(battle)
 	if not _expect(regular_numbers.size() == 1, "A regular hit should spawn one floating damage number."):
@@ -339,10 +339,10 @@ func _run_checks() -> void:
 
 	battle.hit_feedback_events.clear()
 	_clear_damage_numbers(battle)
-	battle.player["momentum"] = 20
-	battle.enemy["momentum"] = 10
-	battle.enemy["health"] = 100
-	battle._execute_ability(battle.player, battle.enemy, heavy)
+	battle.allies[0]["momentum"] = 20
+	battle.enemies[0]["momentum"] = 10
+	battle.enemies[0]["health"] = 100
+	battle._execute_ability(battle.allies[0], battle.enemies[0], heavy)
 	await process_frame
 	var overwhelm_numbers := _damage_numbers(battle)
 	if not _expect(overwhelm_numbers.size() == 1, "An Overwhelming hit should spawn one floating damage number."):
@@ -360,11 +360,11 @@ func _run_checks() -> void:
 
 	battle.hit_feedback_events.clear()
 	_clear_damage_numbers(battle)
-	battle.player["momentum"] = 26
-	battle.enemy["momentum"] = 20
-	battle.enemy["health"] = 100
-	battle.enemy["wards"] = 1
-	battle._execute_ability(battle.player, battle.enemy, combo)
+	battle.allies[0]["momentum"] = 26
+	battle.enemies[0]["momentum"] = 20
+	battle.enemies[0]["health"] = 100
+	battle.enemies[0]["wards"] = 1
+	battle._execute_ability(battle.allies[0], battle.enemies[0], combo)
 	await process_frame
 	var combo_numbers := _damage_numbers(battle)
 	if not _expect(combo_numbers.size() == 4, "Combo should spawn a floating number for each hit plus the Ward drain."):
@@ -382,12 +382,12 @@ func _run_checks() -> void:
 
 	battle.hit_feedback_events.clear()
 	_clear_damage_numbers(battle)
-	battle.enemy["wards"] = 0
-	battle.enemy["shield"] = 12
-	battle.enemy["health"] = 100
-	battle.player["momentum"] = 10
-	battle.enemy["momentum"] = 10
-	battle._execute_ability(battle.player, battle.enemy, basic)
+	battle.enemies[0]["wards"] = 0
+	battle.enemies[0]["shield"] = 12
+	battle.enemies[0]["health"] = 100
+	battle.allies[0]["momentum"] = 10
+	battle.enemies[0]["momentum"] = 10
+	battle._execute_ability(battle.allies[0], battle.enemies[0], basic)
 	await process_frame
 	var shielded_numbers := _damage_numbers(battle)
 	var saw_zero := false

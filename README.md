@@ -86,6 +86,8 @@ only by the dialogue panel.
   Combo, Firebolt, Heavy Attack, Shield, Grit, Ward, Cover, and Arcane Shield.
 - Reusable Godot `CharacterSheet` and `AbilityDefinition` resources in `data/`
   drive the Hero and the Goblin, Wolf, Slime, Assassin, and Bruiser profiles.
+  Each sheet has a stable `character_id`. Runtime fighters are `Combatant`
+  objects, and unknown enemy IDs no longer fall back to Goblin.
 - Each battler has an HP bar, name, and status icons above their head. Debug
   stat lines show Momentum, Skill, Grit, and Motive, with Grit reading `Gr3` or
   `Gr3+2` while a round bonus is active. Those debug lines sit behind

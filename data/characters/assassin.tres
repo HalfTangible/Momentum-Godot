@@ -8,11 +8,11 @@
 
 [resource]
 script = ExtResource("1")
+character_id = "assassin"
 character_name = "Assassin"
 max_health = 70
 starting_momentum = 22
 motive = 4
-means = 8
 skill = 5
 grit = 5
 abilities = Array[ExtResource("5")]([ExtResource("2"), ExtResource("3"), ExtResource("4")])

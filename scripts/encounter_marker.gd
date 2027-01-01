@@ -30,7 +30,7 @@ func chosen_enemy_names() -> Array[String]:
 		if not cleaned.is_empty():
 			names.append(cleaned)
 	if names.is_empty():
-		var options: Array[String] = ["Goblin", "Wolf", "Slime"]
+		var options: Array[String] = ["goblin", "wolf", "slime"]
 		names.append(options.pick_random())
 	return names
 
