@@ -151,8 +151,8 @@ func _run_checks() -> void:
 			and dialogue_manager.current_tree_id() == &"forest_quest_end",
 			"Ending dialogue should play after the final victory."):
 		return
-	var leftover_status := world.find_child("BattleStatus", true, false)
-	if not _expect(leftover_status == null,
+	var leftover_status := world.find_child("BattleStatus", true, false) as Label
+	if not _expect(leftover_status == null or not leftover_status.visible,
 			"The previous victory message should clear when ending dialogue starts."):
 		return
 	if not _expect(dialogue_manager.current_dialogue_text().contains("last of them"),
@@ -198,7 +198,10 @@ func _run_checks() -> void:
 			"Quick Test should not play forest quest dialogue."):
 		return
 	var quick_test_world := current_scene
-	if not _expect(quick_test_world == null or quick_test_world.find_child("SaveButton", true, false) == null,
+	var quick_save: Button = null
+	if quick_test_world != null:
+		quick_save = quick_test_world.find_child("SaveButton", true, false) as Button
+	if not _expect(quick_save == null or not quick_save.visible,
 			"Quick Test should not show the overworld Save button."):
 		return
 

@@ -321,54 +321,22 @@ func _add_wall(parent: Node2D, center: Vector2, size: Vector2) -> void:
 
 
 func _create_hud() -> void:
-	var canvas := CanvasLayer.new()
-	canvas.name = "OverworldHud"
-	_hud_canvas = canvas
-	add_child(canvas)
-
-	var panel := PanelContainer.new()
-	panel.position = Vector2(8, 8)
+	_hud_canvas = load("res://scenes/ui/overworld_hud.tscn").instantiate()
+	add_child(_hud_canvas)
+	var panel: PanelContainer = _hud_canvas.get_node("HintPanel")
 	panel.add_theme_stylebox_override("panel", _panel_style(Color(0.08, 0.13, 0.11, 0.94)))
-	canvas.add_child(panel)
-
-	var label := Label.new()
-	label.text = "WASD / Arrows: move   |   Walk into a marked encounter"
-	label.add_theme_font_size_override("font_size", 12)
-	label.add_theme_color_override("font_color", Color(0.91, 0.94, 0.86))
-	panel.add_child(label)
-
-	_quest_tracker = Label.new()
-	_quest_tracker.name = "QuestTracker"
-	_quest_tracker.position = Vector2(8, 36)
-	_quest_tracker.add_theme_font_size_override("font_size", 12)
-	_quest_tracker.add_theme_color_override("font_color", Color(0.86, 0.93, 0.78))
-	canvas.add_child(_quest_tracker)
+	_quest_tracker = _hud_canvas.get_node("QuestTracker")
+	_save_button = _hud_canvas.get_node("SaveButton")
+	_save_feedback = _hud_canvas.get_node("SaveFeedback")
+	_status_label = _hud_canvas.get_node("BattleStatus")
 	_refresh_quest_tracker()
-	_create_save_controls(canvas)
+	if GameState.combat_test_mode:
+		_save_button.visible = false
+		_save_feedback.visible = false
+	else:
+		_save_button.pressed.connect(_on_save_pressed)
 	_show_load_error_if_needed()
 	_show_battle_result_if_needed()
-
-
-func _create_save_controls(canvas: CanvasLayer) -> void:
-	if GameState.combat_test_mode:
-		return
-	_save_button = Button.new()
-	_save_button.name = "SaveButton"
-	_save_button.text = "Save"
-	_save_button.position = Vector2(428, 8)
-	_save_button.size = Vector2(44, 22)
-	_save_button.focus_mode = Control.FOCUS_NONE
-	_save_button.add_theme_font_size_override("font_size", 12)
-	_save_button.pressed.connect(_on_save_pressed)
-	canvas.add_child(_save_button)
-
-	_save_feedback = Label.new()
-	_save_feedback.name = "SaveFeedback"
-	_save_feedback.position = Vector2(392, 32)
-	_save_feedback.add_theme_font_size_override("font_size", 12)
-	_save_feedback.add_theme_color_override("font_color", Color(1.0, 0.9, 0.57))
-	_save_feedback.visible = false
-	canvas.add_child(_save_feedback)
 
 
 func _on_save_pressed() -> void:
@@ -415,19 +383,15 @@ func _show_battle_result_if_needed() -> void:
 
 func _clear_status_message() -> void:
 	if _status_label != null and is_instance_valid(_status_label):
-		_status_label.queue_free()
-	_status_label = null
+		_status_label.visible = false
+		_status_label.text = ""
 
 
-func _add_status_message(canvas: CanvasLayer, message: String) -> void:
-	_clear_status_message()
-	_status_label = Label.new()
-	_status_label.name = "BattleStatus"
+func _add_status_message(_canvas: CanvasLayer, message: String) -> void:
+	if _status_label == null or not is_instance_valid(_status_label):
+		return
 	_status_label.text = message
-	_status_label.position = Vector2(8, 54)
-	_status_label.add_theme_font_size_override("font_size", 12)
-	_status_label.add_theme_color_override("font_color", Color(1.0, 0.9, 0.57))
-	canvas.add_child(_status_label)
+	_status_label.visible = true
 
 
 func _connect_story_signals() -> void:

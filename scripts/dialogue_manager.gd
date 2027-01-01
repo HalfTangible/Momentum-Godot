@@ -5,7 +5,7 @@ signal choice_selected(tree_id: StringName, branch_id: StringName, choice_id: St
 signal dialogue_finished(tree_id: StringName)
 
 const CATALOG: DialogueCatalog = preload("res://data/dialogue/dialogue_catalog.tres")
-const DIALOGUE_UI_SCRIPT = preload("res://scripts/dialogue_ui.gd")
+const DIALOGUE_UI_SCENE := preload("res://scenes/ui/dialogue_ui.tscn")
 const MAX_AUTOMATIC_BRANCH_HOPS := 128
 
 var _trees: Dictionary = {}
@@ -166,7 +166,7 @@ func start_dialogue(tree_id_or_resource: Variant) -> bool:
 	_branches.clear()
 	for branch in tree.branches:
 		_branches[str(branch.branch_id)] = branch
-	_dialogue_ui = DIALOGUE_UI_SCRIPT.new()
+	_dialogue_ui = DIALOGUE_UI_SCENE.instantiate()
 	_dialogue_ui.continue_requested.connect(advance_dialogue)
 	_dialogue_ui.choice_selected.connect(choose_dialogue_option)
 	get_tree().root.add_child(_dialogue_ui)
@@ -211,25 +211,6 @@ func choose_dialogue_option(index: int) -> bool:
 	else:
 		_enter_branch(choice.target_branch_id)
 	return true
-
-
-func _unhandled_input(event: InputEvent) -> void:
-	if not is_dialogue_active():
-		return
-	if _waiting_for_choice:
-		if event.is_action_pressed("ui_down") or event.is_action_pressed("ui_focus_next"):
-			move_choice_focus(1)
-			get_viewport().set_input_as_handled()
-		elif event.is_action_pressed("ui_up") or event.is_action_pressed("ui_focus_prev"):
-			move_choice_focus(-1)
-			get_viewport().set_input_as_handled()
-		elif event.is_action_pressed("ui_accept"):
-			confirm_focused_choice()
-			get_viewport().set_input_as_handled()
-		return
-	if event.is_action_pressed("ui_accept"):
-		advance_dialogue()
-		get_viewport().set_input_as_handled()
 
 
 func _enter_branch(branch_id: StringName) -> void:

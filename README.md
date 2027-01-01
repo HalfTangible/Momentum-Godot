@@ -12,9 +12,12 @@ the editor from `scenes/maps/map_template.tscn`; see `docs/map-painting.md`.
 Every playable map uses `scripts/overworld.gd` so encounters and battles stay on
 that map. `GameState` talks to the registered overworld host instead of probing
 the current scene. Forest story, quest, and encounter IDs live on
-`data/maps/forest.tres`.
+`data/maps/forest.tres`. Overworld, battle, and dialogue chrome live in
+`scenes/ui/` so a later restyle can edit those scenes. Dialogue input is handled
+only by the dialogue panel.
 
-- Move with **WASD** or the **arrow keys**.
+- Move with **WASD** or the **arrow keys**. These are InputMap actions
+  `move_left`, `move_right`, `move_up`, and `move_down`.
 - Walk into a marked forest encounter to start a battle on the same map.
 - Choose **Attack**, **Skills**, **Defend**, or **Pass**. Click a battler, or
   use **Tab / Q / E**, to pick a target. The highest current Momentum among

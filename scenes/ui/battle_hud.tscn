@@ -1,0 +1,87 @@
+[gd_scene format=3]
+
+[node name="BattleHud" type="CanvasLayer"]
+layer = 20
+
+[node name="BattleRoot" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="TurnOrderStrip" type="PanelContainer" parent="BattleRoot"]
+layout_mode = 0
+offset_left = 4.0
+offset_top = 2.0
+offset_right = 476.0
+offset_bottom = 20.0
+mouse_filter = 2
+
+[node name="TurnEntries" type="HBoxContainer" parent="BattleRoot/TurnOrderStrip"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="LogToggle" type="Button" parent="BattleRoot"]
+layout_mode = 0
+offset_left = 430.0
+offset_top = 214.0
+offset_right = 476.0
+offset_bottom = 228.0
+theme_override_font_sizes/font_size = 8
+text = "Log"
+
+[node name="BattleLog" type="PanelContainer" parent="BattleRoot"]
+visible = false
+layout_mode = 0
+offset_left = 250.0
+offset_top = 38.0
+offset_right = 476.0
+offset_bottom = 108.0
+mouse_filter = 2
+
+[node name="LogLabel" type="RichTextLabel" parent="BattleRoot/BattleLog"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/default_color = Color(0.86, 0.9, 0.84, 1)
+theme_override_font_sizes/normal_font_size = 8
+scroll_following = true
+
+[node name="AbilityPreview" type="PanelContainer" parent="BattleRoot"]
+layout_mode = 0
+offset_left = 4.0
+offset_top = 214.0
+offset_right = 476.0
+offset_bottom = 230.0
+mouse_filter = 2
+
+[node name="PreviewText" type="Label" parent="BattleRoot/AbilityPreview"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.84, 0.9, 0.78, 1)
+theme_override_font_sizes/font_size = 8
+text = "Hover an ability to preview damage, Overwhelm, and turn order."
+clip_text = true
+
+[node name="AbilityMenu" type="PanelContainer" parent="BattleRoot"]
+layout_mode = 0
+offset_left = 4.0
+offset_top = 232.0
+offset_right = 476.0
+offset_bottom = 268.0
+
+[node name="AbilityButtons" type="HFlowContainer" parent="BattleRoot/AbilityMenu"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/h_separation = 3
+theme_override_constants/v_separation = 2
+
+[node name="HitFeedback" type="Control" parent="BattleRoot"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2

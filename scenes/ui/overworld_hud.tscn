@@ -1,0 +1,50 @@
+[gd_scene format=3]
+
+[node name="OverworldHud" type="CanvasLayer"]
+
+[node name="HintPanel" type="PanelContainer" parent="."]
+offset_left = 8.0
+offset_top = 8.0
+offset_right = 360.0
+offset_bottom = 28.0
+
+[node name="HintLabel" type="Label" parent="HintPanel"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.91, 0.94, 0.86, 1)
+theme_override_font_sizes/font_size = 12
+text = "WASD / Arrows: move   |   Walk into a marked encounter"
+
+[node name="QuestTracker" type="Label" parent="."]
+offset_left = 8.0
+offset_top = 36.0
+offset_right = 360.0
+offset_bottom = 52.0
+theme_override_colors/font_color = Color(0.86, 0.93, 0.78, 1)
+theme_override_font_sizes/font_size = 12
+
+[node name="SaveButton" type="Button" parent="."]
+offset_left = 428.0
+offset_top = 8.0
+offset_right = 472.0
+offset_bottom = 30.0
+focus_mode = 0
+theme_override_font_sizes/font_size = 12
+text = "Save"
+
+[node name="SaveFeedback" type="Label" parent="."]
+visible = false
+offset_left = 392.0
+offset_top = 32.0
+offset_right = 472.0
+offset_bottom = 48.0
+theme_override_colors/font_color = Color(1, 0.9, 0.57, 1)
+theme_override_font_sizes/font_size = 12
+
+[node name="BattleStatus" type="Label" parent="."]
+visible = false
+offset_left = 8.0
+offset_top = 54.0
+offset_right = 400.0
+offset_bottom = 70.0
+theme_override_colors/font_color = Color(1, 0.9, 0.57, 1)
+theme_override_font_sizes/font_size = 12

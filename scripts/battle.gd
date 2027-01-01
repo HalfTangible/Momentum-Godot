@@ -39,27 +39,24 @@ func _ready() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_L:
+	if event.is_action_pressed("battle_log"):
 		toggle_battle_log()
 		get_viewport().set_input_as_handled()
 		return
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F3:
+	if event.is_action_pressed("debug_stats"):
 		show_debug_stats = not show_debug_stats
 		_refresh_presentation()
 		get_viewport().set_input_as_handled()
 		return
 	if battle_over or not player_turn:
 		return
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_TAB:
+	if event.is_action_pressed("target_next"):
 		cycle_enemy_target(1)
 		get_viewport().set_input_as_handled()
-	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_Q:
+	elif event.is_action_pressed("target_prev"):
 		cycle_enemy_target(-1)
 		get_viewport().set_input_as_handled()
-	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_E:
-		cycle_enemy_target(1)
-		get_viewport().set_input_as_handled()
-	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+	elif event.is_action_pressed("battle_cancel"):
 		_close_command_group()
 		get_viewport().set_input_as_handled()
 
@@ -237,88 +234,24 @@ func _hide_overworld_hud(hidden: bool) -> void:
 
 
 func _build_hud() -> void:
-	hud_layer = CanvasLayer.new()
-	hud_layer.name = "BattleHud"
-	hud_layer.layer = 20
+	hud_layer = load("res://scenes/ui/battle_hud.tscn").instantiate()
 	add_child(hud_layer)
-
-	var root := Control.new()
-	root.name = "BattleRoot"
-	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hud_layer.add_child(root)
-
-	var strip_panel := PanelContainer.new()
-	strip_panel.name = "TurnOrderStrip"
-	strip_panel.position = Vector2(4, 2)
-	strip_panel.size = Vector2(472, 18)
-	strip_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var strip_panel: PanelContainer = hud_layer.get_node("BattleRoot/TurnOrderStrip")
 	strip_panel.add_theme_stylebox_override("panel", _panel_style(Color(0.07, 0.1, 0.09, 0.88)))
-	root.add_child(strip_panel)
-	turn_strip = HBoxContainer.new()
-	turn_strip.name = "TurnEntries"
-	turn_strip.add_theme_constant_override("separation", 4)
-	strip_panel.add_child(turn_strip)
-
-	log_toggle = Button.new()
-	log_toggle.name = "LogToggle"
-	log_toggle.text = "Log"
-	log_toggle.position = Vector2(430, 214)
-	log_toggle.size = Vector2(46, 14)
-	log_toggle.add_theme_font_size_override("font_size", 8)
+	turn_strip = hud_layer.get_node("BattleRoot/TurnOrderStrip/TurnEntries")
+	log_toggle = hud_layer.get_node("BattleRoot/LogToggle")
 	log_toggle.pressed.connect(toggle_battle_log)
-	root.add_child(log_toggle)
-
-	log_panel = PanelContainer.new()
-	log_panel.name = "BattleLog"
-	log_panel.position = Vector2(250, 38)
-	log_panel.size = Vector2(226, 70)
-	log_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	log_panel = hud_layer.get_node("BattleRoot/BattleLog")
 	log_panel.add_theme_stylebox_override("panel", _panel_style(Color(0.07, 0.1, 0.09, 0.9)))
-	root.add_child(log_panel)
-	log_label = RichTextLabel.new()
-	log_label.bbcode_enabled = false
-	log_label.scroll_following = true
-	log_label.add_theme_font_size_override("normal_font_size", 8)
-	log_label.add_theme_color_override("default_color", Color(0.86, 0.9, 0.84))
-	log_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	log_panel.add_child(log_label)
+	log_label = hud_layer.get_node("BattleRoot/BattleLog/LogLabel")
 	_apply_log_visibility()
-
-	var preview_panel := PanelContainer.new()
-	preview_panel.name = "AbilityPreview"
-	preview_panel.position = Vector2(4, 214)
-	preview_panel.size = Vector2(472, 16)
-	preview_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var preview_panel: PanelContainer = hud_layer.get_node("BattleRoot/AbilityPreview")
 	preview_panel.add_theme_stylebox_override("panel", _panel_style(Color(0.08, 0.12, 0.1, 0.9)))
-	root.add_child(preview_panel)
-	preview_label = Label.new()
-	preview_label.name = "PreviewText"
-	preview_label.text = "Hover an ability to preview damage, Overwhelm, and turn order."
-	preview_label.add_theme_font_size_override("font_size", 8)
-	preview_label.add_theme_color_override("font_color", Color(0.84, 0.9, 0.78))
-	preview_label.clip_text = true
-	preview_panel.add_child(preview_label)
-
-	command_panel = PanelContainer.new()
-	command_panel.name = "AbilityMenu"
-	command_panel.position = Vector2(4, 232)
-	command_panel.size = Vector2(472, 36)
+	preview_label = hud_layer.get_node("BattleRoot/AbilityPreview/PreviewText")
+	command_panel = hud_layer.get_node("BattleRoot/AbilityMenu")
 	command_panel.add_theme_stylebox_override("panel", _panel_style(Color(0.08, 0.12, 0.1, 0.92)))
-	root.add_child(command_panel)
-	command_row = HFlowContainer.new()
-	command_row.name = "AbilityButtons"
-	command_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	command_row.add_theme_constant_override("h_separation", 3)
-	command_row.add_theme_constant_override("v_separation", 2)
-	command_panel.add_child(command_row)
-
-	hit_feedback_layer = Control.new()
-	hit_feedback_layer.name = "HitFeedback"
-	hit_feedback_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	hit_feedback_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hit_feedback_layer.z_index = 30
-	root.add_child(hit_feedback_layer)
+	command_row = hud_layer.get_node("BattleRoot/AbilityMenu/AbilityButtons")
+	hit_feedback_layer = hud_layer.get_node("BattleRoot/HitFeedback")
 
 
 func _refresh_presentation() -> void:

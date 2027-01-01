@@ -17,7 +17,7 @@ var _focused_choice_index := 0
 
 func _ready() -> void:
 	layer = 30
-	_build_panel()
+	_bind_panel()
 
 
 func show_box(box: DialogueBox) -> void:
@@ -102,100 +102,41 @@ func show_choices(prompt: String, choices: Array[DialogueChoice]) -> void:
 	call_deferred("focus_choice", 0)
 
 
-func _build_panel() -> void:
-	_panel = PanelContainer.new()
-	_panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	_panel.offset_left = 8
-	_panel.offset_right = -8
-	_panel.offset_top = -116
-	_panel.offset_bottom = -8
+func _bind_panel() -> void:
+	_panel = $Panel
+	_portrait = $Panel/Content/DialogueRow/Portrait
+	_speaker = $Panel/Content/DialogueRow/TextColumn/Speaker
+	_text = $Panel/Content/DialogueRow/TextColumn/Text
+	_choice_prompt = $Panel/Content/ChoicePrompt
+	_choices = $Panel/Content/Choices
+	_continue_button = $Panel/Content/Controls/ContinueButton
 	_panel.add_theme_stylebox_override("panel", _panel_style())
-	add_child(_panel)
-
-	var content := VBoxContainer.new()
-	_panel.add_child(content)
-
-	var dialogue_row := HBoxContainer.new()
-	dialogue_row.add_theme_constant_override("separation", 8)
-	content.add_child(dialogue_row)
-
-	_portrait = TextureRect.new()
-	_portrait.custom_minimum_size = Vector2(68, 68)
-	_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_portrait.hide()
-	dialogue_row.add_child(_portrait)
-
-	var text_column := VBoxContainer.new()
-	text_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	dialogue_row.add_child(text_column)
-
-	_speaker = Label.new()
-	_speaker.add_theme_color_override("font_color", Color(1.0, 0.83, 0.49))
-	_speaker.add_theme_font_size_override("font_size", 14)
-	text_column.add_child(_speaker)
-
-	_text = Label.new()
-	_text.custom_minimum_size = Vector2(0, 54)
-	_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_text.add_theme_color_override("font_color", Color(0.95, 0.96, 0.92))
-	_text.add_theme_font_size_override("font_size", 14)
-	text_column.add_child(_text)
-
-	_choice_prompt = Label.new()
-	_choice_prompt.add_theme_color_override("font_color", Color(1.0, 0.83, 0.49))
-	_choice_prompt.add_theme_font_size_override("font_size", 12)
-	_choice_prompt.hide()
-	content.add_child(_choice_prompt)
-
-	_choices = VBoxContainer.new()
-	_choices.add_theme_constant_override("separation", 2)
-	_choices.hide()
-	content.add_child(_choices)
-
-	var controls := HBoxContainer.new()
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	controls.add_child(spacer)
-	_continue_button = Button.new()
-	_continue_button.text = "Continue"
-	_continue_button.focus_mode = Control.FOCUS_NONE
-	_continue_button.add_theme_font_size_override("font_size", 13)
 	_continue_button.pressed.connect(func() -> void: continue_requested.emit())
-	controls.add_child(_continue_button)
-	content.add_child(controls)
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not is_showing_choices():
-		return
-	if event.is_action_pressed("ui_down") or event.is_action_pressed("ui_focus_next"):
-		move_choice_focus(1)
-		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("ui_up") or event.is_action_pressed("ui_focus_prev"):
-		move_choice_focus(-1)
-		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("ui_accept"):
-		confirm_focused_choice()
-		get_viewport().set_input_as_handled()
-	elif event is InputEventKey and event.pressed and not event.echo:
-		var key_event := event as InputEventKey
-		var number_index := _number_key_index(key_event)
-		if number_index >= 0 and number_index < _choice_buttons.size():
-			focus_choice(number_index)
+	if is_showing_choices():
+		if event.is_action_pressed("ui_down") or event.is_action_pressed("ui_focus_next"):
+			move_choice_focus(1)
+			get_viewport().set_input_as_handled()
+		elif event.is_action_pressed("ui_up") or event.is_action_pressed("ui_focus_prev"):
+			move_choice_focus(-1)
+			get_viewport().set_input_as_handled()
+		elif event.is_action_pressed("ui_accept"):
 			confirm_focused_choice()
 			get_viewport().set_input_as_handled()
-
-
-func _number_key_index(event: InputEventKey) -> int:
-	if event.keycode >= KEY_1 and event.keycode <= KEY_9:
-		return int(event.keycode - KEY_1)
-	if event.keycode >= KEY_KP_1 and event.keycode <= KEY_KP_9:
-		return int(event.keycode - KEY_KP_1)
-	return -1
+		else:
+			for index in range(_choice_buttons.size()):
+				var action := "dialogue_choice_%d" % (index + 1)
+				if InputMap.has_action(action) and event.is_action_pressed(action):
+					focus_choice(index)
+					confirm_focused_choice()
+					get_viewport().set_input_as_handled()
+					return
+		return
+	if event.is_action_pressed("ui_accept"):
+		continue_requested.emit()
+		get_viewport().set_input_as_handled()
 
 
 func _clear_choices() -> void:

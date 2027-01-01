@@ -57,12 +57,7 @@ func _physics_process(_delta: float) -> void:
 		if animated_sprite != null:
 			animated_sprite.play("idle_" + facing)
 		return
-	var direction := Vector2.ZERO
-	direction.x = float(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) \
-		- float(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT))
-	direction.y = float(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)) \
-		- float(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP))
-	direction = direction.normalized()
+	var direction := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 
 	velocity = direction * MOVE_SPEED
 	move_and_slide()
