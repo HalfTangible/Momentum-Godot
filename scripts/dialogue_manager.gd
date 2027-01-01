@@ -100,6 +100,24 @@ func is_dialogue_active() -> bool:
 	return _active_tree != null
 
 
+func current_tree_id() -> StringName:
+	if _active_tree == null:
+		return &""
+	return _active_tree.tree_id
+
+
+func current_speaker_name() -> String:
+	if _dialogue_ui == null or not is_instance_valid(_dialogue_ui):
+		return ""
+	return _dialogue_ui.current_speaker_name()
+
+
+func current_dialogue_text() -> String:
+	if _dialogue_ui == null or not is_instance_valid(_dialogue_ui):
+		return ""
+	return _dialogue_ui.current_dialogue_text()
+
+
 func start_dialogue(tree_id_or_resource: Variant) -> bool:
 	if is_dialogue_active():
 		push_error("Cannot start a dialogue while another dialogue is active.")

@@ -1105,14 +1105,21 @@ func _run_battlefield_presentation_checks() -> bool:
 	if current_scene != null:
 		current_scene.queue_free()
 		await process_frame
+	var quest_manager := root.get_node("QuestManager")
+	quest_manager.reset_progress()
+	game_state.defeated_encounters.clear()
+	game_state.has_battle_result = false
 	var world: Node = load("res://scenes/world.tscn").instantiate()
 	root.add_child(world)
 	current_scene = world
 	await process_frame
 	await process_frame
+	await process_frame
+	if not await _finish_active_dialogue():
+		return false
 	var player: CharacterBody2D = world.get_node("Player")
 	var start_position := player.global_position
-	if not _expect(player.is_physics_processing(),
+	if not _expect(player.is_physics_processing() and player.movement_enabled,
 			"Overworld movement should be active before an encounter."):
 		return false
 	game_state.begin_party_battle(["Goblin", "Wolf", "Slime", "Assassin"], "forest_edge", start_position)
@@ -1189,6 +1196,20 @@ func _run_battlefield_presentation_checks() -> bool:
 	await process_frame
 	game_state.reset_party_to_hero()
 	return true
+
+
+func _finish_active_dialogue() -> bool:
+	var dialogue_manager := root.get_node("DialogueManager")
+	if not _expect(dialogue_manager.is_dialogue_active(),
+			"The forest map should open with starting dialogue."):
+		return false
+	var guard := 0
+	while dialogue_manager.is_dialogue_active() and guard < 32:
+		dialogue_manager.advance_dialogue()
+		guard += 1
+		await process_frame
+	return _expect(not dialogue_manager.is_dialogue_active(),
+			"Starting dialogue should finish so overworld checks can continue.")
 
 
 func _current_battle():

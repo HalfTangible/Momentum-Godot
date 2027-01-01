@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="DialogueTree" load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/dialogue_tree.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/dialogue_branch.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/dialogue_box.gd" id="3"]
+[ext_resource type="Texture2D" path="res://assets/characters/idle_sheet.png" id="4"]
+
+[sub_resource type="AtlasTexture" id="HeroPortrait"]
+atlas = ExtResource("4")
+region = Rect2(0, 192, 64, 64)
+
+[sub_resource type="Resource" id="Box_notice"]
+script = ExtResource("3")
+speaker_name = "Hero"
+portrait = SubResource("HeroPortrait")
+text = "The forest paths are marked with trouble. Three encounters stand between me and a quiet wood."
+
+[sub_resource type="Resource" id="Box_resolve"]
+script = ExtResource("3")
+speaker_name = "Hero"
+portrait = SubResource("HeroPortrait")
+text = "I'll clear them out. If a fight goes badly, that encounter will still be waiting."
+
+[sub_resource type="Resource" id="Branch_opening"]
+script = ExtResource("2")
+branch_id = &"opening"
+boxes = Array[ExtResource("3")]([SubResource("Box_notice"), SubResource("Box_resolve")])
+choice_prompt = ""
+choices = []
+next_branch_id = &""
+
+[resource]
+script = ExtResource("1")
+tree_id = &"forest_quest_start"
+starting_branch_id = &"opening"
+branches = Array[ExtResource("2")]([SubResource("Branch_opening")])

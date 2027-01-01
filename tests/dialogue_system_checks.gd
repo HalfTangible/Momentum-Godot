@@ -56,6 +56,70 @@ func _run_checks() -> void:
 	if dialogue_manager.call("is_dialogue_active"):
 		_fail("A dialogue should finish when its final branch has no continuation.")
 		return
+
+	var gated = DIALOGUE_TREE_SCRIPT.new()
+	gated.tree_id = &"test_flags"
+	gated.starting_branch_id = &"ask"
+	var ask = DIALOGUE_BRANCH_SCRIPT.new()
+	ask.branch_id = &"ask"
+	var prompt = DIALOGUE_BOX_SCRIPT.new()
+	prompt.speaker_name = "Guide"
+	prompt.text = "Have you finished the work?"
+	ask.boxes.append(prompt)
+	var locked = DIALOGUE_CHOICE_SCRIPT.new()
+	locked.choice_id = &"report"
+	locked.text = "It is done."
+	locked.required_flags = {"quest.done": true}
+	locked.target_branch_id = &"done"
+	var wait = DIALOGUE_CHOICE_SCRIPT.new()
+	wait.choice_id = &"wait"
+	wait.text = "Not yet."
+	wait.target_branch_id = &""
+	ask.choices.append(locked)
+	ask.choices.append(wait)
+	var done = DIALOGUE_BRANCH_SCRIPT.new()
+	done.branch_id = &"done"
+	var thanks = DIALOGUE_BOX_SCRIPT.new()
+	thanks.speaker_name = "Guide"
+	thanks.text = "Then the path is clear."
+	done.boxes.append(thanks)
+	gated.branches.append(ask)
+	gated.branches.append(done)
+	if not dialogue_manager.call("register_tree", gated):
+		_fail("A flag-gated dialogue tree should register.")
+		return
+	if dialogue_manager.call("get_dialogue_tree", &"forest_quest_start") == null \
+			or dialogue_manager.call("get_dialogue_tree", &"forest_quest_end") == null:
+		_fail("The forest quest dialogue trees should be registered from the catalog.")
+		return
+	if not dialogue_manager.call("start_dialogue", &"test_flags"):
+		_fail("The flag-gated tree should start.")
+		return
+	dialogue_manager.call("advance_dialogue")
+	if dialogue_manager.call("choose_dialogue_option", 1):
+		_fail("A hidden flag-gated choice should not leave a second selectable option.")
+		return
+	if not dialogue_manager.call("choose_dialogue_option", 0):
+		_fail("The remaining visible choice should still be selectable.")
+		return
+	if dialogue_manager.call("is_dialogue_active"):
+		_fail("Choosing the ungated exit should end the conversation.")
+		return
+	root.get_node("QuestManager").set_flag(&"quest.done")
+	if not dialogue_manager.call("start_dialogue", &"test_flags"):
+		_fail("The flag-gated tree should start again after the required flag is set.")
+		return
+	dialogue_manager.call("advance_dialogue")
+	if not dialogue_manager.call("choose_dialogue_option", 0):
+		_fail("A choice should appear once its required flags match.")
+		return
+	if dialogue_manager.current_dialogue_text() != "Then the path is clear.":
+		_fail("A flag-gated choice should route to its target branch.")
+		return
+	dialogue_manager.call("advance_dialogue")
+	if dialogue_manager.call("is_dialogue_active"):
+		_fail("The flag-gated follow-up branch should finish the conversation.")
+		return
 	print("Dialogue system checks passed.")
 	quit()
 

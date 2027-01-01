@@ -82,6 +82,14 @@ func _run_checks() -> void:
 			"Rewards should come from the quest definition, not the save data."):
 		return
 
+	var catalog_manager := root.get_node("QuestManager")
+	var forest_quest: QuestDefinition = catalog_manager.get_quest_definition(&"clear_the_forest")
+	if not _expect(forest_quest != null and forest_quest.objectives.size() == 1
+			and forest_quest.objectives[0].event_id == &"defeat.forest_encounter"
+			and forest_quest.objectives[0].target_count == 3,
+			"The catalog should include the forest encounter quest."):
+		return
+
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(manager.save_path))
 	manager.free()
 	loaded_manager.free()

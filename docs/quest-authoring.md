@@ -77,10 +77,38 @@ The save contains objective progress, active/turned-in status, and global
 flags. It does not contain quest definitions or rewards; those remain in the
 project's Resources.
 
+Call `QuestManager.reset_progress()` to clear runtime state and delete the
+current save. Tests use that helper so leftover flags do not leak between runs.
+
+## Example: Clear the Forest
+
+`data/quests/clear_the_forest.tres` is the playable example on
+`scenes/world.tscn`. The map starts the quest on load. Each marked encounter
+records `defeat.forest_encounter` only after a victory. A lost battle leaves
+that encounter in place and does not advance the objective.
+
+The three encounters are `forest_edge`, `creek_path`, and `old_grove`. Winning
+one sets `encounter.<id>.cleared`, which keeps that marker gone if the map is
+loaded again. After the third victory, ending dialogue plays and the quest
+turns in.
+
+Quick Test (`scenes/debug/combat_test_room.tscn`) uses the same map for
+battlefield placement and skips this quest flow.
+
+To play it:
+
+1. Run the project. Starting dialogue appears on the forest map.
+2. Press **Continue**, **Enter**, or **Space** to finish the opening lines.
+3. Walk into a marked encounter and win the fight. A loss leaves the marker
+   available.
+4. Repeat until all three encounters are won. Ending dialogue plays once, then
+   control returns.
+
 ## Check the system
 
 Run the focused persistence and objective checks with:
 
 ```text
 godot --headless --path . --script res://tests/quest_system_checks.gd
+godot --headless --path . --script res://tests/quest_flow_checks.gd
 ```

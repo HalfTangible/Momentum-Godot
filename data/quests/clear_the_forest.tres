@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="QuestDefinition" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/quest_definition.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/quest_objective.gd" id="2"]
+
+[sub_resource type="Resource" id="Objective_clear"]
+script = ExtResource("2")
+objective_id = &"defeat_forest_encounters"
+description = "Defeat every marked encounter in the forest."
+tracking_mode = 0
+event_id = &"defeat.forest_encounter"
+flag_id = &""
+target_count = 3
+
+[resource]
+script = ExtResource("1")
+quest_id = &"clear_the_forest"
+title = "Clear the Forest"
+description = "Drive out the creatures blocking the forest paths."
+objectives = Array[ExtResource("2")]([SubResource("Objective_clear")])
+reward = {}

@@ -269,6 +269,13 @@ func turn_in_quest(quest_id: StringName) -> bool:
 	return true
 
 
+func reset_progress() -> void:
+	_flags.clear()
+	_quest_states.clear()
+	if FileAccess.file_exists(save_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
+
+
 func load_progress() -> bool:
 	if not FileAccess.file_exists(save_path):
 		return true

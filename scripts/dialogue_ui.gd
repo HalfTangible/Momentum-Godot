@@ -14,7 +14,7 @@ var _continue_button: Button
 
 
 func _ready() -> void:
-	layer = 20
+	layer = 30
 	_build_panel()
 
 
@@ -31,6 +31,14 @@ func show_box(box: DialogueBox) -> void:
 	_text.text = box.text
 
 
+func current_speaker_name() -> String:
+	return _speaker.text if _speaker != null else ""
+
+
+func current_dialogue_text() -> String:
+	return _text.text if _text != null else ""
+
+
 func show_choices(prompt: String, choices: Array[DialogueChoice]) -> void:
 	_clear_choices()
 	_choice_prompt.text = prompt
@@ -39,7 +47,8 @@ func show_choices(prompt: String, choices: Array[DialogueChoice]) -> void:
 		var button := Button.new()
 		button.text = choices[index].text
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.add_theme_font_size_override("font_size", 12)
+		button.focus_mode = Control.FOCUS_NONE
+		button.add_theme_font_size_override("font_size", 13)
 		button.pressed.connect(_on_choice_pressed.bind(index))
 		_choices.add_child(button)
 	_choices.show()
@@ -78,7 +87,7 @@ func _build_panel() -> void:
 
 	_speaker = Label.new()
 	_speaker.add_theme_color_override("font_color", Color(1.0, 0.83, 0.49))
-	_speaker.add_theme_font_size_override("font_size", 13)
+	_speaker.add_theme_font_size_override("font_size", 14)
 	text_column.add_child(_speaker)
 
 	_text = Label.new()
@@ -87,7 +96,7 @@ func _build_panel() -> void:
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_text.add_theme_color_override("font_color", Color(0.95, 0.96, 0.92))
-	_text.add_theme_font_size_override("font_size", 13)
+	_text.add_theme_font_size_override("font_size", 14)
 	text_column.add_child(_text)
 
 	_choice_prompt = Label.new()
@@ -107,7 +116,8 @@ func _build_panel() -> void:
 	controls.add_child(spacer)
 	_continue_button = Button.new()
 	_continue_button.text = "Continue"
-	_continue_button.add_theme_font_size_override("font_size", 12)
+	_continue_button.focus_mode = Control.FOCUS_NONE
+	_continue_button.add_theme_font_size_override("font_size", 13)
 	_continue_button.pressed.connect(func() -> void: continue_requested.emit())
 	controls.add_child(_continue_button)
 	content.add_child(controls)
