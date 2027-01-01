@@ -38,16 +38,34 @@ DialogueManager.start_dialogue(&"village_intro")
 ```
 
 The panel advances with **Enter/Space** or its **Continue** button. At a choice,
-select an option by clicking it. The manager emits `dialogue_started`,
+click an option, move with **Up/Down** or **Tab**, confirm with **Enter/Space**,
+or press **1** / **2** for the first options. The manager emits `dialogue_started`,
 `choice_selected`, and `dialogue_finished` signals so game code can react to
-the conversation lifecycle.
+the conversation lifecycle. Overworld movement pauses while a conversation is
+open and resumes when it ends.
 
 Portraits are optional `Texture2D` resources; if one is omitted, the dialogue
-text expands into the unused space. The current project has character sprites
-but no dedicated portrait set yet.
+text expands into the unused space. The forest example uses the existing Hero
+idle sprite as a portrait.
+
+## Example: forest quest dialogue
+
+`data/dialogue/forest_quest_start.tres` plays once when `scenes/world.tscn`
+loads. It keeps the original first line, then asks **Are you ready to go?**
+with **Yes** and **No**. **Yes** continues to **Good! Time to kick some hide.**
+**No** continues to **Well, okay, have fun dying**. Both branches then show
+**Fight three battles to prove yourself.** `data/dialogue/forest_quest_end.tres`
+plays once after the last forest encounter is won. Returning from battle does
+not replay either conversation. The flags `dialogue.forest_quest.start_seen`
+and `dialogue.forest_quest.end_seen` record that each tree has finished for the
+current session. Those flags are written to disk only when the player clicks
+**Save**. If the game is closed without saving, the next launch starts fresh.
+
+Quick Test skips both trees so combat setup stays uninterrupted.
 
 Run the focused branch-routing check with:
 
 ```text
 godot --headless --path . --script res://tests/dialogue_system_checks.gd
+godot --headless --path . --script res://tests/quest_flow_checks.gd
 ```

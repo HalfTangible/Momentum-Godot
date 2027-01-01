@@ -1,0 +1,95 @@
+[gd_resource type="Resource" script_class="DialogueTree" load_steps=16 format=3]
+
+[ext_resource type="Script" path="res://scripts/dialogue_tree.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/dialogue_branch.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/dialogue_box.gd" id="3"]
+[ext_resource type="Texture2D" path="res://assets/characters/idle_sheet.png" id="4"]
+[ext_resource type="Script" path="res://scripts/dialogue_choice.gd" id="5"]
+
+[sub_resource type="AtlasTexture" id="HeroPortrait"]
+atlas = ExtResource("4")
+region = Rect2(0, 192, 64, 64)
+
+[sub_resource type="Resource" id="Box_notice"]
+script = ExtResource("3")
+speaker_name = "Hero"
+portrait = SubResource("HeroPortrait")
+text = "The forest paths are marked with trouble. Three encounters stand between me and a quiet wood."
+
+[sub_resource type="Resource" id="Box_ready"]
+script = ExtResource("3")
+speaker_name = "Hero"
+portrait = SubResource("HeroPortrait")
+text = "Are you ready to go?"
+
+[sub_resource type="Resource" id="Choice_yes"]
+script = ExtResource("5")
+choice_id = &"yes"
+text = "Yes"
+target_branch_id = &"ready_yes"
+required_flags = {}
+set_flags = {}
+
+[sub_resource type="Resource" id="Choice_no"]
+script = ExtResource("5")
+choice_id = &"no"
+text = "No"
+target_branch_id = &"ready_no"
+required_flags = {}
+set_flags = {}
+
+[sub_resource type="Resource" id="Box_yes"]
+script = ExtResource("3")
+speaker_name = "Hero"
+portrait = SubResource("HeroPortrait")
+text = "Good! Time to kick some hide."
+
+[sub_resource type="Resource" id="Box_no"]
+script = ExtResource("3")
+speaker_name = "Hero"
+portrait = SubResource("HeroPortrait")
+text = "Well, okay, have fun dying"
+
+[sub_resource type="Resource" id="Box_finale"]
+script = ExtResource("3")
+speaker_name = "Hero"
+portrait = SubResource("HeroPortrait")
+text = "Fight three battles to prove yourself."
+
+[sub_resource type="Resource" id="Branch_opening"]
+script = ExtResource("2")
+branch_id = &"opening"
+boxes = Array[ExtResource("3")]([SubResource("Box_notice"), SubResource("Box_ready")])
+choice_prompt = ""
+choices = Array[ExtResource("5")]([SubResource("Choice_yes"), SubResource("Choice_no")])
+next_branch_id = &""
+
+[sub_resource type="Resource" id="Branch_yes"]
+script = ExtResource("2")
+branch_id = &"ready_yes"
+boxes = Array[ExtResource("3")]([SubResource("Box_yes")])
+choice_prompt = ""
+choices = []
+next_branch_id = &"finale"
+
+[sub_resource type="Resource" id="Branch_no"]
+script = ExtResource("2")
+branch_id = &"ready_no"
+boxes = Array[ExtResource("3")]([SubResource("Box_no")])
+choice_prompt = ""
+choices = []
+next_branch_id = &"finale"
+
+[sub_resource type="Resource" id="Branch_finale"]
+script = ExtResource("2")
+branch_id = &"finale"
+boxes = Array[ExtResource("3")]([SubResource("Box_finale")])
+choice_prompt = ""
+choices = []
+next_branch_id = &""
+
+[resource]
+script = ExtResource("1")
+tree_id = &"forest_quest_start"
+starting_branch_id = &"opening"
+branches = Array[ExtResource("2")]([SubResource("Branch_opening"), SubResource("Branch_yes"), SubResource("Branch_no"), SubResource("Branch_finale")])

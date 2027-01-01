@@ -100,6 +100,52 @@ func is_dialogue_active() -> bool:
 	return _active_tree != null
 
 
+func current_tree_id() -> StringName:
+	if _active_tree == null:
+		return &""
+	return _active_tree.tree_id
+
+
+func current_speaker_name() -> String:
+	if _dialogue_ui == null or not is_instance_valid(_dialogue_ui):
+		return ""
+	return _dialogue_ui.current_speaker_name()
+
+
+func current_dialogue_text() -> String:
+	if _dialogue_ui == null or not is_instance_valid(_dialogue_ui):
+		return ""
+	return _dialogue_ui.current_dialogue_text()
+
+
+func is_waiting_for_choice() -> bool:
+	return is_dialogue_active() and _waiting_for_choice
+
+
+func current_choice_texts() -> PackedStringArray:
+	if _dialogue_ui == null or not is_instance_valid(_dialogue_ui):
+		return PackedStringArray()
+	return _dialogue_ui.current_choice_texts()
+
+
+func focused_choice_index() -> int:
+	if _dialogue_ui == null or not is_instance_valid(_dialogue_ui):
+		return -1
+	return _dialogue_ui.focused_choice_index()
+
+
+func move_choice_focus(delta: int) -> void:
+	if _dialogue_ui == null or not is_instance_valid(_dialogue_ui):
+		return
+	_dialogue_ui.move_choice_focus(delta)
+
+
+func confirm_focused_choice() -> void:
+	if _dialogue_ui == null or not is_instance_valid(_dialogue_ui):
+		return
+	_dialogue_ui.confirm_focused_choice()
+
+
 func start_dialogue(tree_id_or_resource: Variant) -> bool:
 	if is_dialogue_active():
 		push_error("Cannot start a dialogue while another dialogue is active.")
@@ -168,7 +214,18 @@ func choose_dialogue_option(index: int) -> bool:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not is_dialogue_active() or _waiting_for_choice:
+	if not is_dialogue_active():
+		return
+	if _waiting_for_choice:
+		if event.is_action_pressed("ui_down") or event.is_action_pressed("ui_focus_next"):
+			move_choice_focus(1)
+			get_viewport().set_input_as_handled()
+		elif event.is_action_pressed("ui_up") or event.is_action_pressed("ui_focus_prev"):
+			move_choice_focus(-1)
+			get_viewport().set_input_as_handled()
+		elif event.is_action_pressed("ui_accept"):
+			confirm_focused_choice()
+			get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("ui_accept"):
 		advance_dialogue()

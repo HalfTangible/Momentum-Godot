@@ -3,7 +3,11 @@
 Godot supports object-oriented design. A quest is an editable `QuestDefinition`
 Resource, and each objective is a `QuestObjective` Resource. These are data
 objects, not scene nodes. `QuestManager` is an autoload that owns the player's
-runtime progress and saves it to `user://quests.json`.
+runtime progress in memory. The overworld **Save** button writes that progress
+to disk. `QuestManager.default_save_path()` chooses the file: editor and debug
+runs use `res://saves/quests.json`, which can appear in the FileSystem dock
+after a rescan. Exported release builds use `user://quests.json`. Startup still
+loads an existing save. If there is no save, the game starts fresh.
 
 ## Create a quest
 
@@ -73,9 +77,43 @@ turned in, so it cannot be claimed twice. Read state using `is_quest_active`,
 `is_quest_complete`, `is_quest_turned_in`, `is_objective_complete`,
 `get_objective_progress`, and `get_flag`.
 
+Quest and flag changes stay in memory until `QuestManager.save_progress()` is
+called. The overworld **Save** button does that and shows **Game saved**.
 The save contains objective progress, active/turned-in status, and global
 flags. It does not contain quest definitions or rewards; those remain in the
 project's Resources.
+
+Call `QuestManager.reset_progress()` to clear runtime state and delete the
+current save. Tests use that helper so leftover flags do not leak between runs.
+
+## Example: Clear the Forest
+
+`data/quests/clear_the_forest.tres` is the playable example on
+`scenes/world.tscn`. The map starts the quest on load. Each marked encounter
+records `defeat.forest_encounter` only after a victory. A lost battle leaves
+that encounter in place and does not advance the objective.
+
+The three encounters are `forest_edge`, `creek_path`, and `old_grove`. Winning
+one sets `encounter.<id>.cleared`, which keeps that marker gone if the map is
+loaded again. After the third victory, ending dialogue plays and the quest
+turns in.
+
+Quick Test (`scenes/debug/combat_test_room.tscn`) uses the same map for
+battlefield placement and skips this quest flow.
+
+To play it:
+
+1. Run the project. Starting dialogue appears on the forest map.
+2. Press **Continue**, **Enter**, or **Space** through the opening lines.
+   When asked **Are you ready to go?**, pick **Yes** or **No** with the mouse,
+   arrow keys, or **1** / **2**.
+3. Walk into a marked encounter and win the fight. A loss leaves the marker
+   available.
+4. Repeat until all three encounters are won. Ending dialogue plays once, then
+   control returns.
+5. Click **Save** in the top-right to keep quest progress and dialogue flags.
+   In the editor, that writes `res://saves/quests.json`. Without a save, the
+   next launch starts fresh and plays the opening again.
 
 ## Check the system
 
@@ -83,4 +121,5 @@ Run the focused persistence and objective checks with:
 
 ```text
 godot --headless --path . --script res://tests/quest_system_checks.gd
+godot --headless --path . --script res://tests/quest_flow_checks.gd
 ```
