@@ -10,12 +10,21 @@ func _initialize() -> void:
 
 func _run_checks() -> void:
 	var manager_script: Script = load("res://scripts/quest_manager.gd")
+	var path_probe = manager_script.new()
+	if not _expect(path_probe.default_save_path() == "res://saves/quests.json",
+			"Editor and debug runs should save quests under res://saves/quests.json."):
+		path_probe.free()
+		return
+	path_probe.free()
 	var save_path := "user://quest_system_checks.json"
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
 	var manager = manager_script.new()
 	manager.save_path = save_path
 	root.add_child(manager)
 	await process_frame
+	if not _expect(manager.save_path == save_path,
+			"A custom save path should stay in place after the manager starts."):
+		return
 
 	if not _expect(manager.set_flags({"story.first_choice": true, "story.second_choice": false})
 			and manager.get_flag(&"story.first_choice")
@@ -76,6 +85,19 @@ func _run_checks() -> void:
 	if not _expect(manager.save_progress() and manager.has_save_file(),
 			"save_progress should write the current quest state to disk."):
 		return
+	var editor_save_manager = manager_script.new()
+	root.add_child(editor_save_manager)
+	await process_frame
+	if not _expect(editor_save_manager.save_path == "res://saves/quests.json",
+			"The default manager should use the editor/debug save path."):
+		return
+	if not _expect(editor_save_manager.save_progress()
+			and FileAccess.file_exists("res://saves/quests.json")
+			and DirAccess.dir_exists_absolute(ProjectSettings.globalize_path("res://saves")),
+			"Saving in an editor/debug run should create res://saves/quests.json."):
+		return
+	editor_save_manager.reset_progress()
+	editor_save_manager.free()
 
 	var loaded_manager = manager_script.new()
 	loaded_manager.save_path = manager.save_path

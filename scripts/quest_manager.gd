@@ -7,19 +7,29 @@ signal quest_turned_in(quest_id: StringName, reward: Dictionary)
 signal flag_changed(flag_id: StringName, value: bool)
 
 const CATALOG: QuestCatalog = preload("res://data/quests/quest_catalog.tres")
-const SAVE_PATH := "user://quests.json"
+const EDITOR_SAVE_PATH := "res://saves/quests.json"
+const RELEASE_SAVE_PATH := "user://quests.json"
 const SAVE_VERSION := 1
 
-var save_path := SAVE_PATH
+var save_path := ""
 var _definitions: Dictionary = {}
 var _quest_states: Dictionary = {}
 var _flags: Dictionary = {}
 
 
 func _ready() -> void:
+	if save_path.is_empty():
+		save_path = default_save_path()
+	_ensure_save_directory()
 	for definition in CATALOG.quests:
 		call("register_quest", definition)
 	load_progress()
+
+
+func default_save_path() -> String:
+	if OS.has_feature("editor") or OS.has_feature("debug"):
+		return EDITOR_SAVE_PATH
+	return RELEASE_SAVE_PATH
 
 
 func register_quest(definition: QuestDefinition) -> bool:
@@ -310,14 +320,23 @@ func load_progress() -> bool:
 	return true
 
 
-func _save_progress() -> bool:
+func _ensure_save_directory() -> bool:
 	var directory := save_path.get_base_dir()
-	if not directory.is_empty() and not DirAccess.dir_exists_absolute(
-			ProjectSettings.globalize_path(directory)):
-		var error := DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(directory))
-		if error != OK:
-			push_error("Could not create quest save directory: %s" % error_string(error))
-			return false
+	if directory.is_empty():
+		return true
+	var absolute_directory := ProjectSettings.globalize_path(directory)
+	if DirAccess.dir_exists_absolute(absolute_directory):
+		return true
+	var error := DirAccess.make_dir_recursive_absolute(absolute_directory)
+	if error != OK:
+		push_error("Could not create quest save directory: %s" % error_string(error))
+		return false
+	return true
+
+
+func _save_progress() -> bool:
+	if not _ensure_save_directory():
+		return false
 	var file := FileAccess.open(save_path, FileAccess.WRITE)
 	if file == null:
 		push_error("Could not open quest save for writing: %s" % FileAccess.get_open_error())

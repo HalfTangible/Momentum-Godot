@@ -86,6 +86,11 @@ func _run_checks() -> void:
 			and save_feedback.text == "Game saved",
 			"Clicking Save should write the save and show Game saved."):
 		return
+	if not _expect(quest_manager.save_path == quest_manager.default_save_path()
+			and quest_manager.save_path == "res://saves/quests.json"
+			and FileAccess.file_exists("res://saves/quests.json"),
+			"Editor and debug play should write the visible res://saves/quests.json file."):
+		return
 
 	if not await _fight(world, game_state, "forest_edge", false):
 		return
