@@ -291,7 +291,8 @@ func _create_player() -> void:
 	player.name = "Player"
 	player.set_script(PLAYER_SCRIPT)
 	player.position = GameState.return_position if GameState.has_return_position else _tile_center(spawn_cell)
-	player.z_index = 6
+	# Match the Props layer so trees and the player y-sort together.
+	player.z_index = 4
 	add_child(player)
 	GameState.has_return_position = false
 

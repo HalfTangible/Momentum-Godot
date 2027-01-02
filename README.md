@@ -200,4 +200,10 @@ Verify that walking into a marked encounter starts a battle with:
 godot --headless --path . --script res://tests/encounter_walk_checks.gd
 ```
 
+Verify trunk-only tree collision and canopy draw order with:
+
+```text
+godot --headless --path . --script res://tests/tree_layering_checks.gd
+```
+
 GitHub Actions runs the same suites on push and pull request.

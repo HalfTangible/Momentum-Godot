@@ -41,21 +41,25 @@ Waterfall stamps are in the TileSet as `waterfall_water`, `waterfall_ice`, `wate
 
 Maps do not place trees or other props automatically. Paint them yourself.
 
-1. Select **Props** or **Overhead**.
+1. Select **Props**. Trees belong on **Props**, not **Overhead**.
 2. Open the **Tiles** tab.
 3. For whole trees, choose one of the stamp sources:
    - `stamp_tree_oak.png`
    - `stamp_tree_pine.png`
    - `stamp_tree_round.png`
    - `stamp_tree_small.png`
-   Each stamp is one complete tree. Click once on **Props** to place it. The trunk already has collision.
-4. For other objects, choose an atlas source:
+   Each stamp is one complete tree. Click once on **Props** to place it. The trunk already has collision, and the canopy y-sorts over the player when you walk behind it.
+4. D-sheet trees and dead trees can also be painted one 48×48 tile at a time on **Props**. Keep the sheet layout: canopy tiles above, trunk or stump tiles on the bottom row of that tree. Canopy tiles have no collision. Only the bottom row blocks, and only at the trunk. Those tiles y-sort from the trunk baseline, so the canopy covers the player from behind.
+5. C-sheet potted trees use the same rule. Paint the canopy and pot together on **Props**.
+6. For other objects, choose an atlas source:
    - **A5** for extra floors, stairs, and cliff pieces
    - **B / C / D** for buildings, furniture, fences, signs, rocks, and bushes
    - **Roofs / Roofs 2** for overhead roof pieces
-5. Multi-tile buildings and D-sheet trees can still be painted one 48×48 tile at a time.
+7. Multi-tile buildings can still be painted one 48×48 tile at a time.
 
-Use **Overhead** for roofs so they draw above the player. Roof tiles do not add collision.
+Use **Overhead** for roofs so they draw above the player. Roof tiles do not add collision. Do not put trees on **Overhead**; that layer always covers the player, even when you stand in front of the trunk.
+
+`scenes/world.tscn` already has hand-painted props on **Props**, including a pine stamp and three D-sheet dead trees. Leave those placements as they are.
 
 ## Place animated props
 
@@ -64,6 +68,8 @@ Winlu's animated character sheets live in `assets/tiles/winlu/characters/`. Read
 1. Open the map scene.
 2. Drag a prop scene from the FileSystem dock into the scene tree, or instance it under the map root.
 3. Move it into place. The node origin is the bottom center of the sprite.
+
+Place tall animated props such as `glowing_tree_*` under the map root. Their origin is the bottom center, they share the Props z-index, and glowing trees collide only at the trunk so the canopy can cover the player.
 
 These scenes loop on their own:
 

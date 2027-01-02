@@ -240,8 +240,16 @@ func _add_prop_source(
 			if stats["opaque"] < 24:
 				continue
 			atlas.create_tile(coords)
+			var tile_data := atlas.get_tile_data(coords, 0)
+			if kind != "overhead":
+				# Sort near the tile bottom so props share a baseline with the player.
+				tile_data.y_sort_origin = 16
 			if _prop_should_collide(kind, coords, stats):
-				_add_full_collision(atlas.get_tile_data(coords, 0))
+				_add_full_collision(tile_data)
+	if source_id == TILES.SOURCE_D:
+		_apply_tree_rects(atlas, image, _d_tree_rects())
+	elif source_id == TILES.SOURCE_C:
+		_apply_tree_rects(atlas, image, _c_tree_rects())
 
 
 func _make_atlas(path: String) -> TileSetAtlasSource:
@@ -277,6 +285,65 @@ func _tile_stats(image: Image, coords: Vector2i) -> Dictionary:
 				if y >= 32:
 					bottom += 1
 	return {"opaque": opaque, "bottom": bottom}
+
+
+func _d_tree_rects() -> Array[Rect2i]:
+	# Whole Winlu D-sheet trees and tall stumps, in atlas tiles.
+	return [
+		Rect2i(0, 0, 3, 4),
+		Rect2i(3, 0, 1, 2),
+		Rect2i(4, 0, 3, 2),
+		Rect2i(3, 2, 4, 4),
+		Rect2i(0, 5, 1, 3),
+		Rect2i(1, 5, 1, 3),
+		Rect2i(2, 5, 1, 3),
+		Rect2i(3, 5, 1, 3),
+		Rect2i(7, 5, 1, 2),
+		Rect2i(5, 8, 2, 3),
+		Rect2i(0, 9, 4, 4),
+		Rect2i(0, 13, 3, 3),
+		Rect2i(4, 13, 1, 3),
+		Rect2i(5, 11, 3, 5),
+	]
+
+
+func _c_tree_rects() -> Array[Rect2i]:
+	return [
+		Rect2i(5, 0, 1, 4),
+		Rect2i(7, 0, 1, 2),
+	]
+
+
+func _apply_tree_rects(atlas: TileSetAtlasSource, image: Image, rects: Array[Rect2i]) -> void:
+	for rect in rects:
+		var max_y := rect.position.y + rect.size.y - 1
+		for y in range(rect.size.y):
+			for x in range(rect.size.x):
+				var coords := rect.position + Vector2i(x, y)
+				if not atlas.has_tile(coords):
+					continue
+				var tile_data := atlas.get_tile_data(coords, 0)
+				# Every tile of a tall tree sorts at the trunk baseline.
+				tile_data.y_sort_origin = 16 + (max_y - coords.y) * TILES.TILE_SIZE
+				_clear_collision(tile_data)
+				if coords.y == max_y and int(_tile_stats(image, coords)["opaque"]) >= 80:
+					_add_tile_trunk_collision(tile_data)
+
+
+func _clear_collision(tile_data: TileData) -> void:
+	for polygon_index in range(tile_data.get_collision_polygons_count(0) - 1, -1, -1):
+		tile_data.remove_collision_polygon(0, polygon_index)
+
+
+func _add_tile_trunk_collision(tile_data: TileData) -> void:
+	if tile_data.get_collision_polygons_count(0) == 0:
+		tile_data.add_collision_polygon(0)
+	tile_data.set_collision_polygon_points(0, 0, PackedVector2Array([
+		Vector2(-12, 6),
+		Vector2(12, 6),
+		Vector2(12, 22),
+		Vector2(-12, 22),
+	]))
 
 
 func _prop_should_collide(kind: String, coords: Vector2i, stats: Dictionary) -> bool:
