@@ -205,21 +205,66 @@ func _add_stamp_source(tile_set: TileSet, source_id: int, path: String, solid: b
 	var tile_data := atlas.get_tile_data(Vector2i.ZERO, 0)
 	tile_data.y_sort_origin = int(texture.get_height() / 2) - 8
 	if solid:
-		_add_trunk_collision(tile_data, texture.get_width(), texture.get_height())
+		_add_trunk_collision_from_image(tile_data, _texture_image(texture), Vector2i.ZERO, atlas.texture_region_size)
 
 
-func _add_trunk_collision(tile_data: TileData, width: int, height: int) -> void:
-	var half_w := 14.0
-	var bottom := height * 0.5 - 4.0
-	var top := bottom - 28.0
+func _add_trunk_collision_from_image(
+		tile_data: TileData,
+		image: Image,
+		origin: Vector2i,
+		size: Vector2i
+	) -> void:
+	var bounds := _opaque_bounds(image, origin, size)
+	if bounds.size.x <= 0 or bounds.size.y <= 0:
+		return
+	# Collision polygons are relative to the tile center. Fit the box to the
+	# drawn root pixels instead of the bottom of the tile or stamp.
+	var local_bottom := float(bounds.position.y + bounds.size.y) - float(size.y) * 0.5
+	var local_top := local_bottom - 16.0
+	var root_top := float(bounds.position.y) - float(size.y) * 0.5
+	if local_top < root_top:
+		local_top = root_top
+	var center_x := float(bounds.position.x) + float(bounds.size.x) * 0.5 - float(size.x) * 0.5
+	var half_w := clampf(float(bounds.size.x) * 0.35, 8.0, 16.0)
 	if tile_data.get_collision_polygons_count(0) == 0:
 		tile_data.add_collision_polygon(0)
 	tile_data.set_collision_polygon_points(0, 0, PackedVector2Array([
-		Vector2(-half_w, top),
-		Vector2(half_w, top),
-		Vector2(half_w, bottom),
-		Vector2(-half_w, bottom),
+		Vector2(center_x - half_w, local_top),
+		Vector2(center_x + half_w, local_top),
+		Vector2(center_x + half_w, local_bottom),
+		Vector2(center_x - half_w, local_bottom),
 	]))
+
+
+func _opaque_bounds(image: Image, origin: Vector2i, size: Vector2i) -> Rect2i:
+	var min_x := size.x
+	var min_y := size.y
+	var max_x := -1
+	var max_y := -1
+	for y in range(size.y):
+		for x in range(size.x):
+			if image.get_pixel(origin.x + x, origin.y + y).a <= 0.08:
+				continue
+			min_x = mini(min_x, x)
+			min_y = mini(min_y, y)
+			max_x = maxi(max_x, x)
+			max_y = maxi(max_y, y)
+	if max_x < 0:
+		return Rect2i()
+	# Use the lowest band of opaque pixels so the box sits on the roots,
+	# not the whole canopy width.
+	var band_top := maxi(min_y, max_y - 15)
+	var band_min_x := size.x
+	var band_max_x := -1
+	for y in range(band_top, max_y + 1):
+		for x in range(size.x):
+			if image.get_pixel(origin.x + x, origin.y + y).a <= 0.08:
+				continue
+			band_min_x = mini(band_min_x, x)
+			band_max_x = maxi(band_max_x, x)
+	if band_max_x < 0:
+		return Rect2i(min_x, min_y, max_x - min_x + 1, max_y - min_y + 1)
+	return Rect2i(band_min_x, band_top, band_max_x - band_min_x + 1, max_y - band_top + 1)
 
 
 func _add_prop_source(
@@ -327,23 +372,17 @@ func _apply_tree_rects(atlas: TileSetAtlasSource, image: Image, rects: Array[Rec
 				tile_data.y_sort_origin = 16 + (max_y - coords.y) * TILES.TILE_SIZE
 				_clear_collision(tile_data)
 				if coords.y == max_y and int(_tile_stats(image, coords)["opaque"]) >= 80:
-					_add_tile_trunk_collision(tile_data)
+					_add_trunk_collision_from_image(
+						tile_data,
+						image,
+						coords * TILES.TILE_SIZE,
+						Vector2i(TILES.TILE_SIZE, TILES.TILE_SIZE)
+					)
 
 
 func _clear_collision(tile_data: TileData) -> void:
 	for polygon_index in range(tile_data.get_collision_polygons_count(0) - 1, -1, -1):
 		tile_data.remove_collision_polygon(0, polygon_index)
-
-
-func _add_tile_trunk_collision(tile_data: TileData) -> void:
-	if tile_data.get_collision_polygons_count(0) == 0:
-		tile_data.add_collision_polygon(0)
-	tile_data.set_collision_polygon_points(0, 0, PackedVector2Array([
-		Vector2(-12, 6),
-		Vector2(12, 6),
-		Vector2(12, 22),
-		Vector2(-12, 22),
-	]))
 
 
 func _prop_should_collide(kind: String, coords: Vector2i, stats: Dictionary) -> bool:

@@ -25,10 +25,12 @@ func _ready() -> void:
 
 	var collision := CollisionShape2D.new()
 	var capsule := CapsuleShape2D.new()
-	capsule.radius = 12.0
-	capsule.height = 36.0
+	# Keep the body on the feet. The sprite's feet sit near y=9, so a tall
+	# capsule centered on the torso stops the player short of trunks and walls.
+	capsule.radius = 9.0
+	capsule.height = 18.0
 	collision.shape = capsule
-	collision.position = Vector2(0, -12)
+	collision.position = Vector2(0, 2)
 	add_child(collision)
 
 	var camera := Camera2D.new()

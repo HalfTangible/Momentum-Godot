@@ -48,8 +48,8 @@ Maps do not place trees or other props automatically. Paint them yourself.
    - `stamp_tree_pine.png`
    - `stamp_tree_round.png`
    - `stamp_tree_small.png`
-   Each stamp is one complete tree. Click once on **Props** to place it. The trunk already has collision, and the canopy y-sorts over the player when you walk behind it.
-4. D-sheet trees and dead trees can also be painted one 48×48 tile at a time on **Props**. Keep the sheet layout: canopy tiles above, trunk or stump tiles on the bottom row of that tree. Canopy tiles have no collision. Only the bottom row blocks, and only at the trunk. Those tiles y-sort from the trunk baseline, so the canopy covers the player from behind.
+   Each stamp is one complete tree. Click once on **Props** to place it. Collision sits on the drawn trunk and roots, and the canopy y-sorts over the player when you walk behind it.
+4. D-sheet trees and dead trees can also be painted one 48×48 tile at a time on **Props**. Keep the sheet layout: canopy tiles above, trunk or stump tiles on the bottom row of that tree. Canopy tiles have no collision. Only the bottom row blocks, and the polygon sits on the drawn trunk and roots rather than the empty bottom of the tile. Those tiles y-sort from the trunk baseline, so the canopy covers the player from behind.
 5. C-sheet potted trees use the same rule. Paint the canopy and pot together on **Props**.
 6. For other objects, choose an atlas source:
    - **A5** for extra floors, stairs, and cliff pieces

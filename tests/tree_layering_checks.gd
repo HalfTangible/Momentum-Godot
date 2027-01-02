@@ -48,8 +48,13 @@ func _check_dead_tree_collision(tile_set: TileSet) -> bool:
 	if not _expect(base != null and base.get_collision_polygons_count(0) > 0,
 			"The dead-tree base should collide at the trunk."):
 		return false
-	if not _expect(_is_trunk_polygon(base.get_collision_polygon_points(0, 0)),
-			"The dead-tree base should use a trunk polygon, not a full tile."):
+	if not _expect(_collision_matches_drawn_roots(
+				base.get_collision_polygon_points(0, 0),
+				"res://assets/tiles/winlu/tilesets/Fantasy_Outside_D.png",
+				DEAD_TREE_BASE,
+				Vector2i(48, 48)
+			),
+			"The dead-tree collision should sit on the drawn root pixels."):
 		return false
 	if not _expect(_same_tree_baseline(atlas, DEAD_TREE_TOP, DEAD_TREE_BASE),
 			"Dead-tree tiles should y-sort from the same trunk baseline."):
@@ -64,12 +69,28 @@ func _check_oak_and_stamp_collision(tile_set: TileSet) -> bool:
 			"Oak canopy tiles should stay walkable."):
 		return false
 	var trunk := atlas.get_tile_data(Vector2i(1, 3), 0)
-	if not _expect(trunk != null and _is_trunk_polygon(trunk.get_collision_polygon_points(0, 0)),
-			"Oak trunk tiles should collide only at the trunk."):
+	if not _expect(trunk != null and trunk.get_collision_polygons_count(0) > 0,
+			"Oak trunk tiles should collide at the trunk."):
+		return false
+	if not _expect(_collision_matches_drawn_roots(
+				trunk.get_collision_polygon_points(0, 0),
+				"res://assets/tiles/winlu/tilesets/Fantasy_Outside_D.png",
+				Vector2i(1, 3),
+				Vector2i(48, 48)
+			),
+			"Oak trunk collision should sit on the drawn root pixels."):
 		return false
 	var pine := tile_set.get_source(TILES.SOURCE_STAMP_PINE) as TileSetAtlasSource
 	var pine_data := pine.get_tile_data(Vector2i.ZERO, 0)
 	if not _expect(pine_data.get_collision_polygons_count(0) > 0, "Pine stamps should still collide at the trunk."):
+		return false
+	if not _expect(_collision_matches_drawn_roots(
+				pine_data.get_collision_polygon_points(0, 0),
+				"res://assets/tiles/winlu/generated/stamp_tree_pine.png",
+				Vector2i.ZERO,
+				pine.texture_region_size
+			),
+			"Pine stamp collision should sit on the drawn root pixels."):
 		return false
 	if not _expect(pine_data.y_sort_origin > 0, "Pine stamps should y-sort from the trunk."):
 		return false
@@ -82,8 +103,9 @@ func _check_well_stays_solid(tile_set: TileSet) -> bool:
 	if not _expect(well != null and well.get_collision_polygons_count(0) > 0,
 			"Well tiles should stay solid."):
 		return false
-	return _expect(not _is_trunk_polygon(well.get_collision_polygon_points(0, 0)),
-			"Well tiles should keep full-tile collision.")
+	var points := well.get_collision_polygon_points(0, 0)
+	var full_tile: bool = points.size() == 4 and abs(points[0].x) >= 23.0 and abs(points[0].y) >= 23.0
+	return _expect(full_tile, "Well tiles should keep full-tile collision.")
 
 
 func _check_world_layering() -> bool:
@@ -117,6 +139,10 @@ func _check_world_layering() -> bool:
 				return false
 		if not await _check_dead_tree_walk(world, player, props, tree[1], tree[2]):
 			return false
+	if not await _check_trunk_contact(player, props, PAINTED_PINE, true):
+		return false
+	if not await _check_trunk_contact(player, props, Vector2i(14, 9), false):
+		return false
 	world.queue_free()
 	await process_frame
 	return true
@@ -144,9 +170,28 @@ func _check_dead_tree_walk(
 		player.velocity = Vector2(0, -180)
 		player.move_and_slide()
 		await physics_frame
+	var root_bottom := _drawn_root_bottom_world(props, base_cell, false)
 	return _expect(
-		player.global_position.y > base.y + 8.0,
-		"The dead-tree trunk at %s should still stop the player." % base_cell
+		player.global_position.y > root_bottom - 4.0 and player.global_position.y < root_bottom + 20.0,
+		"The dead-tree trunk at %s should stop the player on the drawn roots." % base_cell
+	)
+
+
+func _check_trunk_contact(player: CharacterBody2D, props: TileMapLayer, cell: Vector2i, stamp: bool) -> bool:
+	player.set_physics_process(false)
+	var root_bottom := _drawn_root_bottom_world(props, cell, stamp)
+	var start := Vector2(props.to_global(props.map_to_local(cell)).x, root_bottom + 48.0)
+	player.global_position = start
+	player.velocity = Vector2.ZERO
+	await physics_frame
+	for _i in range(24):
+		player.velocity = Vector2(0, -180)
+		player.move_and_slide()
+		await physics_frame
+	var feet := player.global_position.y + 9.0
+	return _expect(
+		feet >= root_bottom - 2.0 and feet <= root_bottom + 22.0,
+		"Walking up to %s should stop the player on the drawn trunk roots." % cell
 	)
 
 
@@ -173,17 +218,67 @@ func _same_tree_baseline(atlas: TileSetAtlasSource, top: Vector2i, base: Vector2
 	return top_sort == base_sort
 
 
-func _is_trunk_polygon(points: PackedVector2Array) -> bool:
-	if points.size() != 4:
+func _collision_matches_drawn_roots(
+		points: PackedVector2Array,
+		texture_path: String,
+		atlas_coords: Vector2i,
+		region_size: Vector2i
+	) -> bool:
+	if points.is_empty():
 		return false
+	var image := _load_image(texture_path)
+	if image == null:
+		return false
+	var origin := atlas_coords * TILES.TILE_SIZE
+	if region_size != Vector2i(TILES.TILE_SIZE, TILES.TILE_SIZE):
+		origin = Vector2i.ZERO
+	var root_bottom := _lowest_opaque_y(image, origin, region_size)
+	if root_bottom < 0:
+		return false
+	var local_root_bottom := float(root_bottom) - float(region_size.y) * 0.5
+	var poly_bottom := -INF
+	var poly_top := INF
 	var max_x := 0.0
-	var max_y := -INF
-	var min_y := INF
 	for point in points:
+		poly_bottom = max(poly_bottom, point.y)
+		poly_top = min(poly_top, point.y)
 		max_x = max(max_x, abs(point.x))
-		max_y = max(max_y, point.y)
-		min_y = min(min_y, point.y)
-	return max_x <= 16.0 and min_y >= 0.0 and max_y <= 24.0
+	return max_x <= 20.0 and abs(poly_bottom - local_root_bottom) <= 3.0 and poly_top < poly_bottom
+
+
+func _drawn_root_bottom_world(props: TileMapLayer, cell: Vector2i, stamp: bool) -> float:
+	var source_id := props.get_cell_source_id(cell)
+	var atlas := props.tile_set.get_source(source_id) as TileSetAtlasSource
+	var region := atlas.texture_region_size
+	var image := atlas.texture.get_image()
+	if image.is_compressed():
+		image.decompress()
+	image.convert(Image.FORMAT_RGBA8)
+	var origin := Vector2i.ZERO if stamp else props.get_cell_atlas_coords(cell) * TILES.TILE_SIZE
+	var root_bottom := _lowest_opaque_y(image, origin, region)
+	var center := props.to_global(props.map_to_local(cell))
+	return center.y - float(region.y) * 0.5 + float(root_bottom)
+
+
+func _lowest_opaque_y(image: Image, origin: Vector2i, size: Vector2i) -> int:
+	for y in range(size.y - 1, -1, -1):
+		for x in range(size.x):
+			if image.get_pixel(origin.x + x, origin.y + y).a > 0.08:
+				return y
+	return -1
+
+
+func _load_image(path: String) -> Image:
+	var texture: Texture2D = load(path)
+	if texture == null:
+		return null
+	var image := texture.get_image()
+	if image == null:
+		return null
+	if image.is_compressed():
+		image.decompress()
+	image.convert(Image.FORMAT_RGBA8)
+	return image
 
 
 func _expect(condition: bool, message: String) -> bool:
