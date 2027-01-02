@@ -10,7 +10,8 @@ Open `project.godot` with Redot 26.2 or Godot 4.5 or later, or run the project
 with the engine executable. The project starts on the Winlu exterior overworld. New maps can be painted in
 the editor from `scenes/maps/map_template.tscn`; see `docs/map-painting.md`.
 Every playable map uses `scripts/overworld.gd` so encounters and battles stay on
-that map. `GameState` talks to the registered overworld host instead of probing
+that map. The player scene is `scenes/characters/player.tscn`; see
+`docs/characters.md` to edit collision or make another character. `GameState` talks to the registered overworld host instead of probing
 the current scene. Forest story, quest, and encounter IDs live on
 `data/maps/forest.tres`. Overworld, battle, and dialogue chrome live in
 `scenes/ui/` so a later restyle can edit those scenes. Dialogue input is handled
