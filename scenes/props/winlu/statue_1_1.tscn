@@ -1,0 +1,43 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://assets/tiles/winlu/characters/!Statue.png" id="1_yeefk"]
+[ext_resource type="Script" path="res://scripts/winlu_animated_prop.gd" id="2_thhyb"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_4lppy"]
+atlas = ExtResource("1_yeefk")
+region = Rect2(144, 144, 48, 144)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_okvj5"]
+atlas = ExtResource("1_yeefk")
+region = Rect2(192, 144, 48, 144)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_v685m"]
+atlas = ExtResource("1_yeefk")
+region = Rect2(240, 144, 48, 144)
+filter_clip = true
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_ablxd"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_4lppy")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_okvj5")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_v685m")
+}],
+"loop": 1,
+"name": &"default",
+"speed": 6.0
+}]
+
+[node name="statue_1_1" type="AnimatedSprite2D" unique_id=1496000638]
+texture_filter = 1
+sprite_frames = SubResource("SpriteFrames_ablxd")
+autoplay = "default"
+centered = false
+script = ExtResource("2_thhyb")

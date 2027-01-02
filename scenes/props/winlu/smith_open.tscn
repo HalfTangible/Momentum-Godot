@@ -1,0 +1,43 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://assets/tiles/winlu/characters/!$Smith.png" id="1_lw7xe"]
+[ext_resource type="Script" path="res://scripts/winlu_animated_prop.gd" id="2_ycnkq"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_helve"]
+atlas = ExtResource("1_lw7xe")
+region = Rect2(0, 192, 144, 192)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_s20br"]
+atlas = ExtResource("1_lw7xe")
+region = Rect2(144, 192, 144, 192)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ghoop"]
+atlas = ExtResource("1_lw7xe")
+region = Rect2(288, 192, 144, 192)
+filter_clip = true
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_7n0ib"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_helve")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_s20br")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ghoop")
+}],
+"loop": 1,
+"name": &"default",
+"speed": 6.0
+}]
+
+[node name="smith_open" type="AnimatedSprite2D" unique_id=1367006630]
+texture_filter = 1
+sprite_frames = SubResource("SpriteFrames_7n0ib")
+autoplay = "default"
+centered = false
+script = ExtResource("2_ycnkq")

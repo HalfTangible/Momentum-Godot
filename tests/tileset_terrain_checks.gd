@@ -35,8 +35,8 @@ func _run_checks() -> void:
 			"Wall-face terrains should match sides."
 		):
 		return
-	if not _expect(tile_set.get_terrains_count(TILES.TERRAIN_SET_FLOOR) == 6,
-			"Grass, dirt, stone, cobble, water, and wall-top terrains should be configured."):
+	if not _expect(tile_set.get_terrains_count(TILES.TERRAIN_SET_FLOOR) == 13,
+			"Floor terrains should include grass, paths, walls, and the animated liquids."):
 		return
 	if not _expect(tile_set.get_terrain_name(TILES.TERRAIN_SET_FLOOR, TILES.TERRAIN_WATER) == "Water",
 			"Water should be a named floor terrain."):
@@ -47,6 +47,15 @@ func _run_checks() -> void:
 	for source_id in FLOOR_SOURCES:
 		if not _check_floor_source(tile_set, source_id):
 			return
+	for source_id in TILES.ANIMATED_LIQUID_SOURCES:
+		if source_id == TILES.SOURCE_WATER:
+			continue
+		if not _check_floor_source(tile_set, source_id):
+			return
+	if not _check_liquid_animation(tile_set):
+		return
+	if not _check_waterfall_sources(tile_set):
+		return
 	if not _check_wall_source(tile_set):
 		return
 	if not _check_collisions(tile_set):
@@ -54,6 +63,8 @@ func _run_checks() -> void:
 	if not _check_prop_sources(tile_set):
 		return
 	if not _check_terrain_paint(tile_set):
+		return
+	if not _check_animated_props():
 		return
 	if not _expect(load("res://scenes/maps/map_template.tscn") != null, "The map template should load."):
 		return
@@ -74,8 +85,10 @@ func _check_floor_source(tile_set: TileSet, source_id: int) -> bool:
 		return false
 	if not _expect(atlas.texture != null, "Floor source %d should have a texture." % source_id):
 		return false
-	if not _expect(atlas.texture.get_width() == 384 and atlas.texture.get_height() == 288,
-			"Expanded floor atlases should be 8x6 tiles."):
+	var animated := TILES.ANIMATED_LIQUID_SOURCES.has(source_id)
+	var expected_height := 864 if animated else 288
+	if not _expect(atlas.texture.get_width() == 384 and atlas.texture.get_height() == expected_height,
+			"Expanded floor atlases should keep the 8x6 shape grid, with liquid frames stacked below."):
 		return false
 
 	var seen_masks := {}
@@ -107,6 +120,75 @@ func _check_floor_source(tile_set: TileSet, source_id: int) -> bool:
 	if not _expect(seen_masks.size() == 47,
 			"Floor source %d should cover all 47 corner/side terrain patterns." % source_id):
 		return false
+	return true
+
+
+func _check_liquid_animation(tile_set: TileSet) -> bool:
+	for source_id in TILES.ANIMATED_LIQUID_SOURCES:
+		if not _expect(tile_set.has_source(source_id), "Animated liquid source %d should exist." % source_id):
+			return false
+		var atlas := tile_set.get_source(source_id) as TileSetAtlasSource
+		if not _expect(atlas != null and atlas.texture != null, "Animated liquid source %d should have a texture." % source_id):
+			return false
+		if not _expect(atlas.texture.get_height() == 864, "Animated liquid atlases should store 3 stacked frames."):
+			return false
+		for shape in range(48):
+			var coords: Vector2i = AUTOTILE.atlas_coords_for_shape(shape)
+			if not _expect(atlas.get_tile_animation_frames_count(coords) == TILES.ANIMATION_FRAMES,
+					"Liquid source %d shape %d should have 3 animation frames." % [source_id, shape]):
+				return false
+			if not _expect(atlas.get_tile_animation_columns(coords) == 1,
+					"Liquid source %d shape %d should animate down the stacked frames." % [source_id, shape]):
+				return false
+			if not _expect(atlas.get_tile_animation_separation(coords) == TILES.ANIMATION_SEPARATION,
+					"Liquid source %d shape %d should skip the rest of the 8x6 frame grid." % [source_id, shape]):
+				return false
+			if not _expect(is_equal_approx(atlas.get_tile_animation_speed(coords), TILES.ANIMATION_SPEED),
+					"Liquid source %d shape %d should play at 2 FPS." % [source_id, shape]):
+				return false
+	return true
+
+
+func _check_waterfall_sources(tile_set: TileSet) -> bool:
+	for source_id in TILES.WATERFALL_SOURCES:
+		if not _expect(tile_set.has_source(source_id), "Waterfall source %d should exist." % source_id):
+			return false
+		var atlas := tile_set.get_source(source_id) as TileSetAtlasSource
+		if not _expect(atlas != null and atlas.has_tile(Vector2i.ZERO),
+				"Waterfall source %d should contain one stamp." % source_id):
+			return false
+		if not _expect(atlas.texture.get_width() == 96 and atlas.texture.get_height() == 144,
+				"Waterfall stamps should be 2 tiles wide with 3 frames."):
+			return false
+		if not _expect(atlas.get_tile_animation_frames_count(Vector2i.ZERO) == TILES.ANIMATION_FRAMES,
+				"Waterfall source %d should animate through 3 frames." % source_id):
+			return false
+		if not _expect(atlas.get_tile_data(Vector2i.ZERO, 0).get_collision_polygons_count(0) > 0,
+				"Waterfall stamps should be solid."):
+			return false
+	return true
+
+
+func _check_animated_props() -> bool:
+	var paths := [
+		"res://scenes/props/winlu/waterwheel_plain.tscn",
+		"res://scenes/props/winlu/glowing_tree_gold.tscn",
+		"res://scenes/props/winlu/big_drawbridge_lowering.tscn",
+	]
+	for path in paths:
+		if not _expect(ResourceLoader.exists(path), "Animated prop scene %s should exist." % path):
+			return false
+		var packed: PackedScene = load(path)
+		if not _expect(packed != null, "Animated prop scene %s should load." % path):
+			return false
+		var prop := packed.instantiate() as AnimatedSprite2D
+		if not _expect(prop != null and prop.sprite_frames != null,
+				"Animated prop %s should be an AnimatedSprite2D." % path):
+			return false
+		var frame_count := prop.sprite_frames.get_frame_count("default")
+		prop.free()
+		if not _expect(frame_count >= 2, "Animated prop %s should have more than one frame." % path):
+			return false
 	return true
 
 
@@ -188,8 +270,13 @@ func _check_terrain_paint(tile_set: TileSet) -> bool:
 		if layer.get_cell_source_id(cell) != TILES.SOURCE_DIRT:
 			painted = false
 			break
+	layer.set_cells_terrain_connect(cells, TILES.TERRAIN_SET_FLOOR, TILES.TERRAIN_WATER)
+	for cell in cells:
+		if layer.get_cell_source_id(cell) != TILES.SOURCE_WATER:
+			painted = false
+			break
 	layer.queue_free()
-	return _expect(painted, "Painting the dirt terrain should place dirt atlas tiles.")
+	return _expect(painted, "Painting dirt and water terrains should place the matching atlas tiles.")
 
 
 func _check_world_scene() -> bool:
@@ -214,6 +301,16 @@ func _check_world_scene() -> bool:
 	var water_data := water.get_cell_tile_data(water_cell)
 	if not _expect(water_data != null and water_data.get_collision_polygons_count(0) > 0,
 			"Painted water should keep TileSet collision."):
+		return false
+	if not _expect(water.get_cell_source_id(water_cell) == TILES.SOURCE_WATER,
+			"Painted creek water should stay on the original water source."):
+		return false
+	var water_atlas := water.tile_set.get_source(TILES.SOURCE_WATER) as TileSetAtlasSource
+	var water_coords := water.get_cell_atlas_coords(water_cell)
+	if not _expect(
+			water_atlas != null and water_atlas.get_tile_animation_frames_count(water_coords) == TILES.ANIMATION_FRAMES,
+			"Painted creek water should use the animated water tiles."
+		):
 		return false
 	if not _expect(world.get_node_or_null("Player") != null, "The overworld should still spawn the player."):
 		return false

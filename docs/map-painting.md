@@ -28,12 +28,14 @@ The template already fills **Ground** with grass and includes these layers:
 1. Select the layer you want to edit.
 2. In the TileMap panel, open the **Terrains** tab.
 3. Pick a terrain:
-   - **Grass**, **Dirt Path**, **Stone**, **Cobble**, **Water**, **Wall Top** use corner-and-side matching.
+   - **Grass**, **Dirt Path**, **Stone**, **Cobble**, **Water**, **Deep Water**, **Shallow Water**, **Ice**, **Dark Water**, **Dirt Water**, **Swamp**, **Lava**, and **Wall Top** use corner-and-side matching.
    - **Wall Face** uses side matching and belongs on **Cliffs**.
 4. Paint with the Terrain brush. Godot/Redot chooses the matching 48×48 tile from the expanded Winlu autotile atlas.
 5. Erase with the eraser or by painting a different terrain on the same layer.
 
-Water, wall tops, wall faces, and solid props already have collision polygons, so painted blocking tiles stop the player in-game.
+Water and the other liquids animate at 2 FPS. The creek already painted on `scenes/world.tscn` uses the same water tiles, so it animates without being repainted. Water, lava, the other liquids, wall tops, wall faces, and solid props already have collision polygons, so painted blocking tiles stop the player in-game.
+
+Waterfall stamps are in the TileSet as `waterfall_water`, `waterfall_ice`, `waterfall_dark`, `waterfall_swamp`, and `waterfall_dirt`. Select the **Tiles** tab, pick one stamp, and click once on **Water** or **Props**. Each stamp is 2 tiles wide and animates.
 
 ## Stamp props
 
@@ -55,6 +57,30 @@ Maps do not place trees or other props automatically. Paint them yourself.
 
 Use **Overhead** for roofs so they draw above the player. Roof tiles do not add collision.
 
+## Place animated props
+
+Winlu's animated character sheets live in `assets/tiles/winlu/characters/`. Ready-to-place scenes are in `scenes/props/winlu/`.
+
+1. Open the map scene.
+2. Drag a prop scene from the FileSystem dock into the scene tree, or instance it under the map root.
+3. Move it into place. The node origin is the bottom center of the sprite.
+
+These scenes loop on their own:
+
+- `waterwheel_*` and `waterwheel_vertical_*`
+- `glowing_tree_*`
+- `smith_*`
+- `lamp_*`, `banner_*`, `sign_*`, `chimney_*`, `statue_*`, `roof_window_*`, `decoration_*`
+- `diagonal_water_*` and `waterfall_foam_*`
+
+Drawbridges use the sheet columns as lowered, moving, and raised poses. The rows are the raise/lower sequence:
+
+- `big_drawbridge_lowered` / `bigger_drawbridge_lowered`
+- `big_drawbridge_raised` / `bigger_drawbridge_raised`
+- `big_drawbridge_lowering` / `bigger_drawbridge_lowering` play the sequence once
+
+Maps do not instance these props automatically.
+
 ## Run the map
 
 - Press **F6** with the map scene open, or set it as the main scene in Project Settings.
@@ -72,6 +98,9 @@ If a Winlu source sheet changes, expand the autotiles and rebuild the TileSet:
 python3 tools/expand_winlu_autotiles.py
 godot --headless --editor --path . --quit
 godot --headless --path . --script res://tools/build_winlu_resources.gd
+godot --headless --path . --script res://tools/build_winlu_props.gd
 ```
+
+The TileSet rebuild does not rewrite `scenes/world.tscn`.
 
 Leave `assets/tiles/summer_forest_atlas.png` unchanged.

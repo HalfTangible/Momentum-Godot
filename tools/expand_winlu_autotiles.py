@@ -124,6 +124,39 @@ def write_shape_atlas(sheet: Image.Image, origin_qx: int, origin_qy: int, dest: 
     print(f"wrote {dest.relative_to(ROOT)} {atlas.size}")
 
 
+def write_animated_shape_atlas(
+    sheet: Image.Image,
+    origin_qx: int,
+    origin_qy: int,
+    dest: Path,
+    frames: int = 3,
+) -> None:
+    """Stack RPG Maker A1 animation frames under the first 8x6 shape grid.
+
+    Frame 0 stays at the original atlas coordinates so painted maps keep working.
+    Frame 1 starts 6 tile rows below frame 0, and frame 2 starts 12 rows below.
+    Godot then plays them with animation columns=1 and separation=(0, 5).
+    """
+    atlas = Image.new("RGBA", (8 * TILE, 6 * frames * TILE))
+    for frame in range(frames):
+        # Each A1 liquid frame is a 2x3 tile block, which is 4 quarter-tiles wide.
+        frame_qx = origin_qx + frame * 4
+        for shape in range(48):
+            tile = compose_shape(sheet, frame_qx, origin_qy, shape)
+            atlas.paste(tile, ((shape % 8) * TILE, (frame * 6 + shape // 8) * TILE))
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    atlas.save(dest)
+    print(f"wrote {dest.relative_to(ROOT)} {atlas.size}")
+
+
+def write_waterfall_atlas(sheet: Image.Image, tile_x: int, tile_y: int, dest: Path) -> None:
+    # A1 waterfalls are 2 tiles wide, with 3 animation frames stacked vertically.
+    atlas = sheet.crop((tile_x * TILE, tile_y * TILE, (tile_x + 2) * TILE, (tile_y + 3) * TILE))
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    atlas.save(dest)
+    print(f"wrote {dest.relative_to(ROOT)} {atlas.size}")
+
+
 def write_wall_atlas(sheet: Image.Image, origin_qx: int, origin_qy: int, dest: Path) -> None:
     atlas = Image.new("RGBA", (4 * TILE, 4 * TILE))
     for shape in range(16):
@@ -183,8 +216,24 @@ def main() -> None:
     write_shape_atlas(a2, 4, 0, OUT_DIR / "dirt_autotiles.png")
     write_shape_atlas(a2, 8, 0, OUT_DIR / "stone_autotiles.png")
     write_shape_atlas(a2, 12, 0, OUT_DIR / "cobble_autotiles.png")
-    # A1 water kind 0, animation frame 0 occupies the top-left 2x3 block.
-    write_shape_atlas(a1, 0, 0, OUT_DIR / "water_autotiles.png")
+    # A1 liquid kinds store 3 animation frames side by side. Keep frame 0 at the
+    # original 8x6 coordinates and stack frames 1 and 2 underneath.
+    write_animated_shape_atlas(a1, 0, 0, OUT_DIR / "water_autotiles.png")
+    write_animated_shape_atlas(a1, 16, 0, OUT_DIR / "deep_water_autotiles.png")
+    write_animated_shape_atlas(a1, 0, 6, OUT_DIR / "shallow_water_autotiles.png")
+    write_animated_shape_atlas(a1, 16, 6, OUT_DIR / "ice_autotiles.png")
+    write_animated_shape_atlas(a1, 0, 12, OUT_DIR / "dark_water_autotiles.png")
+    write_animated_shape_atlas(a1, 16, 12, OUT_DIR / "swamp_autotiles.png")
+    write_animated_shape_atlas(a1, 0, 18, OUT_DIR / "dirt_water_autotiles.png")
+    write_animated_shape_atlas(a1, 16, 18, OUT_DIR / "lava_autotiles.png")
+    # Winlu A1 waterfall slots that actually contain art. Each is 2 tiles wide
+    # with 3 animation frames stacked vertically. The lava waterfall slot is empty,
+    # and the other 2-wide slots on this sheet are a dock and lily pads.
+    write_waterfall_atlas(a1, 14, 0, OUT_DIR / "waterfall_water.png")
+    write_waterfall_atlas(a1, 14, 3, OUT_DIR / "waterfall_ice.png")
+    write_waterfall_atlas(a1, 6, 6, OUT_DIR / "waterfall_dark.png")
+    write_waterfall_atlas(a1, 14, 6, OUT_DIR / "waterfall_swamp.png")
+    write_waterfall_atlas(a1, 6, 9, OUT_DIR / "waterfall_dirt.png")
     # A4 band 1 wall-top kind 2 is grey stone; band 0 wall-side kind 2 is the matching cliff face.
     write_shape_atlas(a4, 8, 10, OUT_DIR / "wall_stone_top_autotiles.png")
     write_wall_atlas(a4, 8, 6, OUT_DIR / "wall_stone_side_autotiles.png")

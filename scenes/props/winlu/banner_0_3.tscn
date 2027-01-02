@@ -1,0 +1,43 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://assets/tiles/winlu/characters/!Flags_banner.png" id="1_3g507"]
+[ext_resource type="Script" path="res://scripts/winlu_animated_prop.gd" id="2_k5i70"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_nuouo"]
+atlas = ExtResource("1_3g507")
+region = Rect2(0, 288, 48, 96)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_4uwlb"]
+atlas = ExtResource("1_3g507")
+region = Rect2(48, 288, 48, 96)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_d6m3k"]
+atlas = ExtResource("1_3g507")
+region = Rect2(96, 288, 48, 96)
+filter_clip = true
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_wc52o"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_nuouo")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_4uwlb")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_d6m3k")
+}],
+"loop": 1,
+"name": &"default",
+"speed": 6.0
+}]
+
+[node name="banner_0_3" type="AnimatedSprite2D" unique_id=1527969642]
+texture_filter = 1
+sprite_frames = SubResource("SpriteFrames_wc52o")
+autoplay = "default"
+centered = false
+script = ExtResource("2_k5i70")

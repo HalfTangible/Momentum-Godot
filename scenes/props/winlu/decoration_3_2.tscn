@@ -1,0 +1,43 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://assets/tiles/winlu/characters/!Decoration.png" id="1_ew7j0"]
+[ext_resource type="Script" path="res://scripts/winlu_animated_prop.gd" id="2_i2mko"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_lrjgy"]
+atlas = ExtResource("1_ew7j0")
+region = Rect2(432, 192, 48, 96)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_jfaup"]
+atlas = ExtResource("1_ew7j0")
+region = Rect2(480, 192, 48, 96)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_mn5bx"]
+atlas = ExtResource("1_ew7j0")
+region = Rect2(528, 192, 48, 96)
+filter_clip = true
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_nnhw7"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_lrjgy")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_jfaup")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_mn5bx")
+}],
+"loop": 1,
+"name": &"default",
+"speed": 6.0
+}]
+
+[node name="decoration_3_2" type="AnimatedSprite2D" unique_id=1421553329]
+texture_filter = 1
+sprite_frames = SubResource("SpriteFrames_nnhw7")
+autoplay = "default"
+centered = false
+script = ExtResource("2_i2mko")

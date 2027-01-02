@@ -29,12 +29,9 @@ func _build() -> void:
 		quit(1)
 		return
 
-	tile_set = load(TILESET_PATH)
-	_save_template(tile_set)
-	_save_world(tile_set)
+	# Rebuild only the shared TileSet. scenes/world.tscn is hand-painted and must
+	# keep its existing tile_map_data, including water cells on source 3.
 	print("Wrote ", TILESET_PATH)
-	print("Wrote ", TEMPLATE_PATH)
-	print("Wrote ", WORLD_PATH)
 	quit()
 
 
@@ -53,6 +50,13 @@ func _build_tileset() -> TileSet:
 	_add_terrain(tile_set, TILES.TERRAIN_SET_FLOOR, "Cobble", Color(0.50, 0.46, 0.38))
 	_add_terrain(tile_set, TILES.TERRAIN_SET_FLOOR, "Water", Color(0.22, 0.48, 0.72))
 	_add_terrain(tile_set, TILES.TERRAIN_SET_FLOOR, "Wall Top", Color(0.38, 0.40, 0.44))
+	_add_terrain(tile_set, TILES.TERRAIN_SET_FLOOR, "Deep Water", Color(0.12, 0.28, 0.52))
+	_add_terrain(tile_set, TILES.TERRAIN_SET_FLOOR, "Shallow Water", Color(0.32, 0.62, 0.78))
+	_add_terrain(tile_set, TILES.TERRAIN_SET_FLOOR, "Ice", Color(0.62, 0.78, 0.88))
+	_add_terrain(tile_set, TILES.TERRAIN_SET_FLOOR, "Dark Water", Color(0.16, 0.36, 0.48))
+	_add_terrain(tile_set, TILES.TERRAIN_SET_FLOOR, "Dirt Water", Color(0.28, 0.46, 0.58))
+	_add_terrain(tile_set, TILES.TERRAIN_SET_FLOOR, "Swamp", Color(0.28, 0.40, 0.32))
+	_add_terrain(tile_set, TILES.TERRAIN_SET_FLOOR, "Lava", Color(0.78, 0.32, 0.12))
 
 	tile_set.add_terrain_set()
 	tile_set.set_terrain_set_mode(TILES.TERRAIN_SET_WALL, TileSet.TERRAIN_MODE_MATCH_SIDES)
@@ -61,7 +65,7 @@ func _build_tileset() -> TileSet:
 	_add_floor_source(tile_set, TILES.SOURCE_GRASS, "res://assets/tiles/winlu/generated/grass_autotiles.png", TILES.TERRAIN_GRASS, false)
 	_add_floor_source(tile_set, TILES.SOURCE_DIRT, "res://assets/tiles/winlu/generated/dirt_autotiles.png", TILES.TERRAIN_DIRT, false)
 	_add_floor_source(tile_set, TILES.SOURCE_STONE, "res://assets/tiles/winlu/generated/stone_autotiles.png", TILES.TERRAIN_STONE, false)
-	_add_floor_source(tile_set, TILES.SOURCE_WATER, "res://assets/tiles/winlu/generated/water_autotiles.png", TILES.TERRAIN_WATER, true)
+	_add_floor_source(tile_set, TILES.SOURCE_WATER, TILES.ANIMATED_LIQUID_PATHS[TILES.SOURCE_WATER], TILES.TERRAIN_WATER, true, true)
 	_add_floor_source(tile_set, TILES.SOURCE_COBBLE, "res://assets/tiles/winlu/generated/cobble_autotiles.png", TILES.TERRAIN_COBBLE, false)
 	_add_floor_source(tile_set, TILES.SOURCE_WALL_TOP, "res://assets/tiles/winlu/generated/wall_stone_top_autotiles.png", TILES.TERRAIN_WALL_TOP, true)
 	_add_wall_source(tile_set, TILES.SOURCE_WALL_SIDE, "res://assets/tiles/winlu/generated/wall_stone_side_autotiles.png")
@@ -77,6 +81,15 @@ func _build_tileset() -> TileSet:
 	_add_stamp_source(tile_set, TILES.SOURCE_STAMP_PINE, "res://assets/tiles/winlu/generated/stamp_tree_pine.png", true)
 	_add_stamp_source(tile_set, TILES.SOURCE_STAMP_ROUND, "res://assets/tiles/winlu/generated/stamp_tree_round.png", true)
 	_add_stamp_source(tile_set, TILES.SOURCE_STAMP_SMALL, "res://assets/tiles/winlu/generated/stamp_tree_small.png", true)
+	_add_floor_source(tile_set, TILES.SOURCE_DEEP_WATER, TILES.ANIMATED_LIQUID_PATHS[TILES.SOURCE_DEEP_WATER], TILES.TERRAIN_DEEP_WATER, true, true)
+	_add_floor_source(tile_set, TILES.SOURCE_SHALLOW_WATER, TILES.ANIMATED_LIQUID_PATHS[TILES.SOURCE_SHALLOW_WATER], TILES.TERRAIN_SHALLOW_WATER, true, true)
+	_add_floor_source(tile_set, TILES.SOURCE_ICE, TILES.ANIMATED_LIQUID_PATHS[TILES.SOURCE_ICE], TILES.TERRAIN_ICE, true, true)
+	_add_floor_source(tile_set, TILES.SOURCE_DARK_WATER, TILES.ANIMATED_LIQUID_PATHS[TILES.SOURCE_DARK_WATER], TILES.TERRAIN_DARK_WATER, true, true)
+	_add_floor_source(tile_set, TILES.SOURCE_DIRT_WATER, TILES.ANIMATED_LIQUID_PATHS[TILES.SOURCE_DIRT_WATER], TILES.TERRAIN_DIRT_WATER, true, true)
+	_add_floor_source(tile_set, TILES.SOURCE_SWAMP, TILES.ANIMATED_LIQUID_PATHS[TILES.SOURCE_SWAMP], TILES.TERRAIN_SWAMP, true, true)
+	_add_floor_source(tile_set, TILES.SOURCE_LAVA, TILES.ANIMATED_LIQUID_PATHS[TILES.SOURCE_LAVA], TILES.TERRAIN_LAVA, true, true)
+	for source_id in TILES.WATERFALL_SOURCES:
+		_add_waterfall_source(tile_set, source_id, TILES.WATERFALL_PATHS[source_id])
 	return tile_set
 
 
@@ -92,7 +105,8 @@ func _add_floor_source(
 		source_id: int,
 		path: String,
 		terrain_id: int,
-		solid: bool
+		solid: bool,
+		animated: bool = false
 	) -> void:
 	var atlas := _make_atlas(path)
 	tile_set.add_source(atlas, source_id)
@@ -107,6 +121,41 @@ func _add_floor_source(
 			_apply_floor_peering(tile_data, terrain_id, peering)
 		if solid:
 			_add_full_collision(tile_data)
+		if animated:
+			_set_liquid_animation(atlas, coords)
+
+
+func _set_liquid_animation(atlas: TileSetAtlasSource, coords: Vector2i) -> void:
+	# Frame 0 stays on the original 8x6 grid. Frames 1 and 2 sit 6 and 12 rows below.
+	atlas.set_tile_animation_columns(coords, 1)
+	atlas.set_tile_animation_separation(coords, TILES.ANIMATION_SEPARATION)
+	atlas.set_tile_animation_speed(coords, TILES.ANIMATION_SPEED)
+	atlas.set_tile_animation_frames_count(coords, TILES.ANIMATION_FRAMES)
+
+
+func _add_waterfall_source(tile_set: TileSet, source_id: int, path: String) -> void:
+	var texture: Texture2D = load(path)
+	if texture == null:
+		push_error("Missing waterfall texture: " + path)
+		return
+	var atlas := TileSetAtlasSource.new()
+	atlas.texture = texture
+	atlas.texture_region_size = Vector2i(TILES.TILE_SIZE * 2, TILES.TILE_SIZE)
+	tile_set.add_source(atlas, source_id)
+	atlas.create_tile(Vector2i.ZERO)
+	atlas.set_tile_animation_columns(Vector2i.ZERO, 1)
+	atlas.set_tile_animation_separation(Vector2i.ZERO, Vector2i.ZERO)
+	atlas.set_tile_animation_speed(Vector2i.ZERO, TILES.ANIMATION_SPEED)
+	atlas.set_tile_animation_frames_count(Vector2i.ZERO, TILES.ANIMATION_FRAMES)
+	var tile_data := atlas.get_tile_data(Vector2i.ZERO, 0)
+	if tile_data.get_collision_polygons_count(0) == 0:
+		tile_data.add_collision_polygon(0)
+	tile_data.set_collision_polygon_points(0, 0, PackedVector2Array([
+		Vector2(-48, -24),
+		Vector2(48, -24),
+		Vector2(48, 24),
+		Vector2(-48, 24),
+	]))
 
 
 func _add_wall_source(tile_set: TileSet, source_id: int, path: String) -> void:

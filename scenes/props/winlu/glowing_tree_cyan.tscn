@@ -1,0 +1,43 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://assets/tiles/winlu/characters/!$Glowing_tree.png" id="1_7uxiy"]
+[ext_resource type="Script" path="res://scripts/winlu_animated_prop.gd" id="2_bngsa"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_goe2n"]
+atlas = ExtResource("1_7uxiy")
+region = Rect2(0, 576, 624, 576)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_s83l5"]
+atlas = ExtResource("1_7uxiy")
+region = Rect2(624, 576, 624, 576)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_boo0m"]
+atlas = ExtResource("1_7uxiy")
+region = Rect2(1248, 576, 624, 576)
+filter_clip = true
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_1vv3d"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_goe2n")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_s83l5")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_boo0m")
+}],
+"loop": 1,
+"name": &"default",
+"speed": 6.0
+}]
+
+[node name="glowing_tree_cyan" type="AnimatedSprite2D" unique_id=1895847137]
+texture_filter = 1
+sprite_frames = SubResource("SpriteFrames_1vv3d")
+autoplay = "default"
+centered = false
+script = ExtResource("2_bngsa")

@@ -1,0 +1,27 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://assets/tiles/winlu/characters/!$Bigger_drawbridge_animated.png" id="1_20syd"]
+[ext_resource type="Script" path="res://scripts/winlu_animated_prop.gd" id="2_m4kgr"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_pulrq"]
+atlas = ExtResource("1_20syd")
+region = Rect2(384, 0, 192, 288)
+filter_clip = true
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_mrhdi"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_pulrq")
+}],
+"loop": 0,
+"name": &"default",
+"speed": 1.0
+}]
+
+[node name="bigger_drawbridge_raised" type="AnimatedSprite2D" unique_id=245785119]
+texture_filter = 1
+sprite_frames = SubResource("SpriteFrames_mrhdi")
+autoplay = "default"
+centered = false
+script = ExtResource("2_m4kgr")

@@ -1,0 +1,51 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://assets/tiles/winlu/characters/!$Bigger_drawbridge_animated.png" id="1_qugv8"]
+[ext_resource type="Script" path="res://scripts/winlu_animated_prop.gd" id="2_xl2pj"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_eyq7p"]
+atlas = ExtResource("1_qugv8")
+region = Rect2(0, 0, 192, 288)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_bfmsh"]
+atlas = ExtResource("1_qugv8")
+region = Rect2(0, 288, 192, 288)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_hb3jy"]
+atlas = ExtResource("1_qugv8")
+region = Rect2(0, 576, 192, 288)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_0k62k"]
+atlas = ExtResource("1_qugv8")
+region = Rect2(0, 864, 192, 288)
+filter_clip = true
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_objpo"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_eyq7p")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_bfmsh")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_hb3jy")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_0k62k")
+}],
+"loop": 0,
+"name": &"default",
+"speed": 4.0
+}]
+
+[node name="bigger_drawbridge_lowering" type="AnimatedSprite2D" unique_id=1748272694]
+texture_filter = 1
+sprite_frames = SubResource("SpriteFrames_objpo")
+autoplay = "default"
+centered = false
+script = ExtResource("2_xl2pj")
