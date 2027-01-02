@@ -4,7 +4,7 @@ class_name Overworld
 ## Shared playable map host. Painted maps and the forest overworld both use this
 ## for player spawn, bounds, HUD, encounters, and on-map battles.
 
-const PLAYER_SCRIPT := preload("res://scripts/player.gd")
+const PLAYER_SCENE := preload("res://scenes/characters/player.tscn")
 const TILES := preload("res://scripts/winlu_tiles.gd")
 const BATTLE_SCENE_PATH := "res://scenes/battle.tscn"
 const Battlefield := preload("res://scripts/battlefield.gd")
@@ -287,11 +287,11 @@ func _remove_encounter(encounter_id: String) -> void:
 func _create_player() -> void:
 	if get_node_or_null("Player") != null:
 		return
-	var player := CharacterBody2D.new()
+	var player := PLAYER_SCENE.instantiate() as CharacterBody2D
 	player.name = "Player"
-	player.set_script(PLAYER_SCRIPT)
 	player.position = GameState.return_position if GameState.has_return_position else _tile_center(spawn_cell)
-	player.z_index = 6
+	# Match the Props layer so trees and the player y-sort together.
+	player.z_index = 4
 	add_child(player)
 	GameState.has_return_position = false
 

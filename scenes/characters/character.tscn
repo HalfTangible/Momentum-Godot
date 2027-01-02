@@ -1,0 +1,27 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" uid="uid://b3yv7mlnl8wqt" path="res://scripts/character.gd" id="1_char"]
+[ext_resource type="Texture2D" uid="uid://bfwanob76jx2q" path="res://assets/characters/idle_sheet.png" id="2_idle"]
+[ext_resource type="Texture2D" uid="uid://bleuuigpftand" path="res://assets/characters/walk_sheet.png" id="3_walk"]
+[ext_resource type="SpriteFrames" path="res://assets/characters/player_sprite_frames.tres" id="4_frames"]
+
+[sub_resource type="CapsuleShape2D" id="CapsuleShape2D_feet"]
+radius = 9.0
+height = 18.0
+
+[node name="Character" type="CharacterBody2D"]
+script = ExtResource("1_char")
+idle_sheet = ExtResource("2_idle")
+walk_sheet = ExtResource("3_walk")
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
+texture_filter = 1
+position = Vector2(0, -24)
+scale = Vector2(3, 3)
+sprite_frames = ExtResource("4_frames")
+animation = &"idle_down"
+autoplay = "idle_down"
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, 2)
+shape = SubResource("CapsuleShape2D_feet")

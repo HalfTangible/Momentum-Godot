@@ -243,6 +243,12 @@ func _check_collisions(tile_set: TileSet) -> bool:
 	if not _expect(props.get_tile_data(Vector2i(1, 3), 0).get_collision_polygons_count(0) > 0,
 			"Tree trunk tiles should be collidable."):
 		return false
+	if not _expect(props.get_tile_data(Vector2i(4, 13), 0).get_collision_polygons_count(0) == 0,
+			"Dead-tree canopy tiles should stay walkable."):
+		return false
+	if not _expect(props.get_tile_data(Vector2i(4, 15), 0).get_collision_polygons_count(0) > 0,
+			"Dead-tree bases should collide at the trunk."):
+		return false
 	return true
 
 
